@@ -1,8 +1,8 @@
 # jkOS — Multi-Theme AMOLED & Liquid Glass Suite for Android / HyperOS
 
-**jkOS** est une application Android native (Kotlin, **100 % gratuite, sans pub, sans clé API, respectueuse de la vie privée**) conçue pour personnaliser ton écran d'accueil Android / Xiaomi HyperOS **sans remplacer le lanceur d'origine** (gestes natifs et dossiers préservés).
+**jkOS** est une application Android native (Kotlin, **100 % gratuite, sans pub**) conçue pour personnaliser ton écran d'accueil Android / Xiaomi HyperOS **sans remplacer le lanceur d'origine** (gestes natifs et dossiers préservés).
 
-> **EN:** *jkOS is a 100% free, privacy-first, multi-theme native Kotlin Android app bringing a Liquid Glass AMOLED interface, battery-safe live wallpaper, smart installed-app shortcut pinning, and 5 native widget families—while keeping your stock launcher and gestures intact.*
+> **EN:** *jkOS is a 100% free, multi-theme native Kotlin Android app bringing a Liquid Glass AMOLED interface, battery-safe live wallpaper, smart installed-app shortcut pinning, and 5 native widget families—while keeping your stock launcher and gestures intact.*
 
 ---
 
