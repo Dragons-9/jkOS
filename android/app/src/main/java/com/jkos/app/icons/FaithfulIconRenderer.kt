@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -22,45 +23,45 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Pure JVM-testable pixel, transparency, and inset styling math for [FaithfulIconRenderer].
+ * Pure JVM-testable pixel, opaque dark-glass plate, and theme-tinted logo styling math for
+ * [FaithfulIconRenderer] (jkOS v2.1.0).
  *
- * Converts any real Android app icon or bundled classic icon into jkOS v2.0.0's true clear
- * tinted glass aesthetic:
- * - Sleeker inset footprint (`12.5%` transparent margin per side → `75%` visible rounded card)
- * - `doom_emerald`: true clear dark-emerald glass (`#050C08`, `alpha = 68..88/255`) + thin emerald rim (`#10E068` → `#00C853` → `#087838`)
- * - `phantom_violet`: true clear deep-plum glass (`#12061B`, `alpha = 68..88/255`) + electric violet/magenta rim (`#E040FB` → `#A855F7` → `#6B21A8`)
- * - Razor-thin top specular sheen (`#48FFFFFF` → `#00FFFFFF`)
- * - 100% opaque luminous white/silver official logo (`alpha = 255`) floating cleanly inside
+ * Designed specifically for Xiaomi HyperOS (which forces an opaque solid white squircle backdrop
+ * behind transparent pinned shortcut bitmaps):
+ * - **Full-bleed opaque dark emerald-obsidian glass plate** (`#0B2116` → `#06130C` → `#040B07`,
+ *   `alpha = 255`, `0%` transparent outer margin) — ZERO light-grey wash and ZERO white border!
+ * - On `phantom_violet`: deep plum-obsidian glass (`#170924` → `#11061B` → `#0B0412`, `alpha = 255`).
+ * - **Theme-colored official logo** (NOT washed-out grey/white!):
+ *   - `doom_emerald`: luminous emerald-mint `#D8FFE8`/`#B8FFD4` highlights, vivid emerald
+ *     `#10E068`/`#00C853` midtones, crisp `#071A10` dark carved internal detail.
+ *   - `phantom_violet`: luminous lavender-white `#F8ECFF`, vivid electric violet `#C084FC`/`#E040FB`,
+ *     crisp `#12051E` dark carved detail.
+ * - Sleek compact inner logo scale (`~54%` of icon width) with generous dark glass breathing room,
+ *   crisp bright emerald/violet rim, and subtle top diagonal glass sheen (`#32FFFFFF` → `#00FFFFFF`).
  */
 object FaithfulIconStyleMath {
 
-    /** True clear glass plate mid opacity (~30.6% opaque, strictly within 64..96/255). */
-    const val FRAME_PLATE_ALPHA: Int = 78
+    /** Fully opaque dark glass plate so HyperOS's white shortcut backdrop never washes icons to grey. */
+    const val FRAME_PLATE_ALPHA: Int = 255
 
-    /** Top edge clear glass opacity (~34.5% opaque, strictly within 64..96/255). */
-    const val FRAME_TOP_ALPHA: Int = 88
+    /** Full-bleed edge-to-edge plate (`0%` transparent outer margin) — zero white border on HyperOS. */
+    const val ICON_INSET_FRACTION: Float = 0.0f
 
-    /** Bottom edge clear glass opacity (~26.7% opaque, strictly within 64..96/255). */
-    const val FRAME_BOTTOM_ALPHA: Int = 68
+    /** Sleek compact logo scale inside the full-bleed dark glass plate (~54% of icon width). */
+    const val LOGO_SCALE_FRACTION: Float = 0.54f
 
-    /** Matching translucent glass alpha for classic icon mode (~30.6% opaque). */
-    const val CLASSIC_ICON_ALPHA: Int = FRAME_PLATE_ALPHA
+    /** Opaque deep emerald-obsidian glass gradient (`#0B2116` → `#06130C` → `#040B07`, alpha = 255). */
+    const val FRAME_TOP_ARGB: Int = 0xFF0B2116.toInt()
+    const val FRAME_MID_ARGB: Int = 0xFF06130C.toInt()
+    const val FRAME_BOTTOM_ARGB: Int = 0xFF040B07.toInt()
 
-    /** Transparent outer margin fraction on each side (12.5% per side → 75% visible card width). */
-    const val ICON_INSET_FRACTION: Float = 0.125f
+    /** Opaque deep plum-obsidian glass gradient for `phantom_violet` (`#170924` → `#11061B` → `#0B0412`). */
+    const val VIOLET_FRAME_TOP_ARGB: Int = 0xFF170924.toInt()
+    const val VIOLET_FRAME_MID_ARGB: Int = 0xFF11061B.toInt()
+    const val VIOLET_FRAME_BOTTOM_ARGB: Int = 0xFF0B0412.toInt()
 
-    /** True clear dark-emerald tinted glass gradient (`#050C08` core, zero grey wash). */
-    const val FRAME_TOP_ARGB: Int = (FRAME_TOP_ALPHA shl 24) or 0x0007120C
-    const val FRAME_MID_ARGB: Int = (FRAME_PLATE_ALPHA shl 24) or 0x00050C08
-    const val FRAME_BOTTOM_ARGB: Int = (FRAME_BOTTOM_ALPHA shl 24) or 0x00040A06
-
-    /** True clear deep-plum tinted glass gradient for `phantom_violet` (`#12061B` core). */
-    const val VIOLET_FRAME_TOP_ARGB: Int = (FRAME_TOP_ALPHA shl 24) or 0x00180824
-    const val VIOLET_FRAME_MID_ARGB: Int = (FRAME_PLATE_ALPHA shl 24) or 0x0012061B
-    const val VIOLET_FRAME_BOTTOM_ARGB: Int = (FRAME_BOTTOM_ALPHA shl 24) or 0x000C0412
-
-    /** Razor-thin top specular sheen (`#48FFFFFF` → `#00FFFFFF`). */
-    const val SPECULAR_TOP_ARGB: Int = 0x48FFFFFF
+    /** Subtle diagonal top glass specular sheen (`#32FFFFFF` → `#00FFFFFF`). */
+    const val SPECULAR_TOP_ARGB: Int = 0x32FFFFFF
     const val SPECULAR_BOTTOM_ARGB: Int = 0x00FFFFFF
 
     const val EMERALD_VIVID_ARGB: Int = 0xFF10E068.toInt()
@@ -71,21 +72,19 @@ object FaithfulIconStyleMath {
     const val VIOLET_PRIMARY_ARGB: Int = 0xFFA855F7.toInt()
     const val VIOLET_DEEP_ARGB: Int = 0xFF6B21A8.toInt()
 
-    const val LOGO_WHITE_R = 0xF5
-    const val LOGO_WHITE_G = 0xFF
-    const val LOGO_WHITE_B = 0xF8
+    // Doom Emerald logo palette: luminous emerald-mint highlights -> vivid emerald midtones -> deep obsidian etch
+    const val DOOM_LOGO_HIGHLIGHT_ARGB: Int = 0xFFD8FFE8.toInt()
+    const val DOOM_LOGO_MINT_ARGB: Int = 0xFFB8FFD4.toInt()
+    const val DOOM_LOGO_VIVID_ARGB: Int = 0xFF10E068.toInt()
+    const val DOOM_LOGO_MID_ARGB: Int = 0xFF00C853.toInt()
+    const val DOOM_LOGO_ETCH_ARGB: Int = 0xFF071A10.toInt()
 
-    const val LOGO_SILVER_R = 0xCE
-    const val LOGO_SILVER_G = 0xDC
-    const val LOGO_SILVER_B = 0xD4
-
-    const val LOGO_MID_R = 0xA4
-    const val LOGO_MID_G = 0xBA
-    const val LOGO_MID_B = 0xAE
-
-    const val LOGO_ETCH_R = 0x10
-    const val LOGO_ETCH_G = 0x1C
-    const val LOGO_ETCH_B = 0x15
+    // Phantom Violet logo palette: luminous lavender-white -> vivid electric violet/magenta -> deep plum etch
+    const val VIOLET_LOGO_HIGHLIGHT_ARGB: Int = 0xFFF8ECFF.toInt()
+    const val VIOLET_LOGO_LAVENDER_ARGB: Int = 0xFFE6C8FF.toInt()
+    const val VIOLET_LOGO_VIVID_ARGB: Int = 0xFFE040FB.toInt()
+    const val VIOLET_LOGO_MID_ARGB: Int = 0xFFC084FC.toInt()
+    const val VIOLET_LOGO_ETCH_ARGB: Int = 0xFF12051E.toInt()
 
     data class StyledLogoResult(
         val pixels: IntArray,
@@ -98,10 +97,17 @@ object FaithfulIconStyleMath {
     fun computeVisibleCardSizePx(sizePx: Int): Float =
         (sizePx.coerceAtLeast(1) - 2f * computeOuterInsetPx(sizePx)).coerceAtLeast(1f)
 
-    fun computeCornerRadiusPx(sizePx: Int): Float = computeVisibleCardSizePx(sizePx) * 0.255f
+    fun computeRimInsetPx(sizePx: Int): Float = sizePx.coerceAtLeast(1) * 0.042f
+
+    fun computeCornerRadiusPx(sizePx: Int): Float = computeVisibleCardSizePx(sizePx) * 0.23f
 
     fun computeRimStrokeWidthPx(sizePx: Int): Float =
-        (computeVisibleCardSizePx(sizePx) * 0.020f).coerceAtLeast(1.6f)
+        (computeVisibleCardSizePx(sizePx) * 0.022f).coerceAtLeast(2.0f)
+
+    fun computeLogoInsetPx(sizePx: Int, isFullArtwork: Boolean): Float {
+        val frac = if (isFullArtwork) 0.19f else (1f - LOGO_SCALE_FRACTION) * 0.5f // 0.23f -> 54% logo box
+        return sizePx.coerceAtLeast(1) * frac
+    }
 
     fun relativeLuminance(argb: Int): Float {
         val r = ((argb ushr 16) and 0xFF) / 255f
@@ -224,7 +230,19 @@ object FaithfulIconStyleMath {
         }
     }
 
-    fun styleLogoPixels(pixels: IntArray, width: Int, height: Int): StyledLogoResult {
+    /**
+     * Restyles an extracted official app logo into crisp theme-matched metallic colors:
+     * - `doom_emerald`: luminous emerald-mint (`#B8FFD4`/`#D8FFE8`) highlights, vivid emerald
+     *   (`#10E068`/`#00C853`) midtones, deep `#071A10` carved detail.
+     * - `phantom_violet`: luminous lavender-white (`#F8ECFF`), vivid electric violet/magenta
+     *   (`#C084FC`/`#E040FB`), deep `#12051E` carved detail.
+     */
+    fun styleLogoPixels(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        isVioletTheme: Boolean = false
+    ): StyledLogoResult {
         val total = width * height
         if (width <= 0 || height <= 0 || pixels.size < total) {
             return StyledLogoResult(IntArray(0), isFullArtwork = false, visiblePixelCount = 0)
@@ -273,6 +291,12 @@ object FaithfulIconStyleMath {
             return StyledLogoResult(IntArray(total), isFullArtwork = false, visiblePixelCount = 0)
         }
 
+        val highlightTop = if (isVioletTheme) VIOLET_LOGO_HIGHLIGHT_ARGB else DOOM_LOGO_HIGHLIGHT_ARGB
+        val mintTop = if (isVioletTheme) VIOLET_LOGO_LAVENDER_ARGB else DOOM_LOGO_MINT_ARGB
+        val vividColor = if (isVioletTheme) VIOLET_LOGO_VIVID_ARGB else DOOM_LOGO_VIVID_ARGB
+        val midColor = if (isVioletTheme) VIOLET_LOGO_MID_ARGB else DOOM_LOGO_MID_ARGB
+        val etchColor = if (isVioletTheme) VIOLET_LOGO_ETCH_ARGB else DOOM_LOGO_ETCH_ARGB
+
         val lumSpread = (maxLum - minLum).coerceAtLeast(0f)
         val isMonochromeOrDarkGlyph = !isFullArtwork && (lumSpread < 0.14f || maxLum < 0.28f)
         val out = IntArray(total)
@@ -280,9 +304,8 @@ object FaithfulIconStyleMath {
 
         for (y in 0 until height) {
             val yNorm = y * invH
-            val sheenR = LOGO_WHITE_R + (LOGO_SILVER_R - LOGO_WHITE_R) * yNorm
-            val sheenG = LOGO_WHITE_G + (LOGO_SILVER_G - LOGO_WHITE_G) * yNorm
-            val sheenB = LOGO_WHITE_B + (LOGO_SILVER_B - LOGO_WHITE_B) * yNorm
+            val monoRowColor = lerpArgb(mintTop, vividColor, yNorm)
+            val topHighlightRow = lerpArgb(highlightTop, mintTop, yNorm * 0.55f)
 
             val rowOffset = y * width
             for (x in 0 until width) {
@@ -300,41 +323,31 @@ object FaithfulIconStyleMath {
                     1f
                 }
 
-                val rOut: Int
-                val gOut: Int
-                val bOut: Int
-
-                when {
-                    isMonochromeOrDarkGlyph -> {
-                        rOut = sheenR.roundToInt()
-                        gOut = sheenG.roundToInt()
-                        bOut = sheenB.roundToInt()
-                    }
+                val rgb = when {
+                    isMonochromeOrDarkGlyph -> monoRowColor
                     isFullArtwork -> {
-                        val contrasted = smoothstep(0.08f, 0.92f, normLum)
-                        val t = contrasted.pow(0.85f)
-                        rOut = (LOGO_ETCH_R + (sheenR - LOGO_ETCH_R) * t).roundToInt()
-                        gOut = (LOGO_ETCH_G + (sheenG - LOGO_ETCH_G) * t).roundToInt()
-                        bOut = (LOGO_ETCH_B + (sheenB - LOGO_ETCH_B) * t).roundToInt()
+                        val contrasted = smoothstep(0.08f, 0.92f, normLum).pow(0.85f)
+                        if (contrasted <= 0.55f) {
+                            lerpArgb(etchColor, midColor, contrasted / 0.55f)
+                        } else {
+                            lerpArgb(midColor, topHighlightRow, (contrasted - 0.55f) / 0.45f)
+                        }
                     }
                     lum < 0.14f && maxLum > 0.35f -> {
                         val carve = (lum / 0.14f).coerceIn(0f, 1f)
-                        rOut = (LOGO_ETCH_R + 18 * carve).roundToInt()
-                        gOut = (LOGO_ETCH_G + 24 * carve).roundToInt()
-                        bOut = (LOGO_ETCH_B + 20 * carve).roundToInt()
+                        lerpArgb(etchColor, midColor, carve * 0.18f)
                     }
                     else -> {
-                        val brightT = normLum.pow(0.72f)
-                        rOut = (LOGO_MID_R + (sheenR - LOGO_MID_R) * brightT).roundToInt()
-                        gOut = (LOGO_MID_G + (sheenG - LOGO_MID_G) * brightT).roundToInt()
-                        bOut = (LOGO_MID_B + (sheenB - LOGO_MID_B) * brightT).roundToInt()
+                        val brightT = normLum.pow(0.75f)
+                        if (brightT <= 0.45f) {
+                            lerpArgb(midColor, vividColor, brightT / 0.45f)
+                        } else {
+                            lerpArgb(vividColor, topHighlightRow, (brightT - 0.45f) / 0.55f)
+                        }
                     }
                 }
 
-                out[i] = (a shl 24) or
-                    (rOut.coerceIn(0, 255) shl 16) or
-                    (gOut.coerceIn(0, 255) shl 8) or
-                    bOut.coerceIn(0, 255)
+                out[i] = (a shl 24) or (rgb and 0x00FFFFFF)
             }
         }
 
@@ -388,12 +401,13 @@ object FaithfulIconStyleMath {
                 val bOut: Int
                 if (isEmeraldAccent) {
                     rOut = r
-                    gOut = (g * 1.06f).roundToInt().coerceIn(0, 255)
+                    gOut = (g * 1.08f).roundToInt().coerceIn(0, 255)
                     bOut = b
                 } else {
-                    rOut = (r * 1.08f + 10f).roundToInt().coerceIn(0, 255)
-                    gOut = (g * 1.08f + 12f).roundToInt().coerceIn(0, 255)
-                    bOut = (b * 1.08f + 10f).roundToInt().coerceIn(0, 255)
+                    // Gently tint silver classic glyphs toward luminous emerald-mint so they pop on dark glass
+                    rOut = (r * 0.92f + 12f).roundToInt().coerceIn(0, 255)
+                    gOut = (g * 1.08f + 18f).roundToInt().coerceIn(0, 255)
+                    bOut = (b * 0.96f + 14f).roundToInt().coerceIn(0, 255)
                 }
 
                 val argb = (finalA shl 24) or (rOut shl 16) or (gOut shl 8) or bOut
@@ -414,10 +428,11 @@ object FaithfulIconStyleMath {
 }
 
 /**
- * Real-time theme-aware translucent clear-glass icon renderer for jkOS v2.0.0.
+ * Real-time theme-aware dark-glass icon renderer for jkOS v2.1.0.
  *
- * - `doom_emerald`: clear dark-emerald glass (`#050C08`, `alpha=68..88/255`) + thin emerald rim (`#10E068`/`#00C853`).
- * - `phantom_violet`: clear deep-plum glass (`#12061B`, `alpha=68..88/255`) + thin electric violet/magenta rim (`#E040FB`/`#A855F7`).
+ * Uses a full-bleed opaque deep emerald-obsidian glass plate (`#0B2116` → `#06130C` → `#040B07`,
+ * `alpha = 255`, or `#170924` → `#0B0412` on `phantom_violet`) so HyperOS's forced white shortcut
+ * backdrop NEVER turns pinned icons grey or adds a white border.
  */
 object FaithfulIconRenderer {
 
@@ -431,10 +446,10 @@ object FaithfulIconRenderer {
     private fun themeTag(isVioletTheme: Boolean): String = if (isVioletTheme) "violet" else "emerald"
 
     fun cacheKey(packageName: String, sizePx: Int, isVioletTheme: Boolean = false): String =
-        "faithful_v2:${themeTag(isVioletTheme)}:$packageName@$sizePx"
+        "faithful_v3:${themeTag(isVioletTheme)}:$packageName@$sizePx"
 
     fun classicCacheKey(@DrawableRes drawableRes: Int, sizePx: Int, isVioletTheme: Boolean = false): String =
-        "classic_v2:${themeTag(isVioletTheme)}:$drawableRes@$sizePx"
+        "classic_v3:${themeTag(isVioletTheme)}:$drawableRes@$sizePx"
 
     fun getCached(packageName: String, sizePx: Int, isVioletTheme: Boolean = false): Bitmap? {
         val bmp = bitmapCache.get(cacheKey(packageName, sizePx, isVioletTheme))
@@ -509,12 +524,12 @@ object FaithfulIconRenderer {
                     setHasAlpha(true)
                     setPixels(extracted.pixels, 0, extractSize, 0, 0, extractSize, extractSize)
                 }
-                val out = composeTranslucentGlassBadge(
+                val out = composeDarkGlassBadge(
                     logoBitmap = glyphBmp,
                     sizePx = safeSize,
                     isFullArtwork = false,
                     isVioletTheme = isVioletTheme,
-                    logoPadFraction = 0.04f
+                    overrideLogoPadFraction = 0.14f
                 )
                 glyphBmp.recycle()
                 bitmapCache.put(classicCacheKey(drawableRes, safeSize, isVioletTheme), out)
@@ -522,17 +537,10 @@ object FaithfulIconRenderer {
             }
         }
 
-        val out = Bitmap.createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888).apply {
-            setHasAlpha(true)
-        }
+        val out = Bitmap.createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        val s = safeSize.toFloat()
-        val inset = FaithfulIconStyleMath.computeOuterInsetPx(safeSize)
-        val rimWidth = FaithfulIconStyleMath.computeRimStrokeWidthPx(safeSize)
-        val rect = RectF(inset, inset, s - inset, s - inset)
-        val corner = FaithfulIconStyleMath.computeCornerRadiusPx(safeSize)
-        drawClearGlassBase(canvas, rect, corner, isVioletTheme)
-        drawThemedRim(canvas, rect, corner, rimWidth, isVioletTheme)
+        drawFullBleedDarkGlassBase(canvas, safeSize, isVioletTheme)
+        drawThemedRim(canvas, safeSize, isVioletTheme)
         bitmapCache.put(classicCacheKey(drawableRes, safeSize, isVioletTheme), out)
         return out
     }
@@ -556,15 +564,19 @@ object FaithfulIconRenderer {
         sizePx: Int,
         isVioletTheme: Boolean
     ): Bitmap? {
-        val visibleCard = FaithfulIconStyleMath.computeVisibleCardSizePx(sizePx)
-        val extractSize = (visibleCard * 0.74f).roundToInt().coerceIn(48, 384)
+        val extractSize = (sizePx * 0.68f).roundToInt().coerceIn(48, 384)
         val extracted = extractForegroundBitmap(drawable, extractSize) ?: return null
 
         val pixels = IntArray(extractSize * extractSize)
         extracted.getPixels(pixels, 0, extractSize, 0, 0, extractSize, extractSize)
         extracted.recycle()
 
-        val styledResult = FaithfulIconStyleMath.styleLogoPixels(pixels, extractSize, extractSize)
+        val styledResult = FaithfulIconStyleMath.styleLogoPixels(
+            pixels = pixels,
+            width = extractSize,
+            height = extractSize,
+            isVioletTheme = isVioletTheme
+        )
         if (styledResult.visiblePixelCount == 0) return null
 
         val logoBitmap = Bitmap.createBitmap(extractSize, extractSize, Bitmap.Config.ARGB_8888).apply {
@@ -572,7 +584,7 @@ object FaithfulIconRenderer {
             setPixels(styledResult.pixels, 0, extractSize, 0, 0, extractSize, extractSize)
         }
 
-        val output = composeTranslucentGlassBadge(
+        val output = composeDarkGlassBadge(
             logoBitmap = logoBitmap,
             sizePx = sizePx,
             isFullArtwork = styledResult.isFullArtwork,
@@ -627,13 +639,10 @@ object FaithfulIconRenderer {
         return false
     }
 
-    private fun drawClearGlassBase(canvas: Canvas, rect: RectF, corner: Float, isVioletTheme: Boolean) {
-        val clipPath = Path().apply {
-            addRoundRect(rect, corner, corner, Path.Direction.CW)
-        }
-        canvas.save()
-        canvas.clipPath(clipPath)
+    private fun drawFullBleedDarkGlassBase(canvas: Canvas, sizePx: Int, isVioletTheme: Boolean) {
+        val s = sizePx.toFloat()
 
+        // 1. Full-bleed opaque dark emerald-obsidian (or plum-obsidian) glass gradient (alpha = 255)
         val bgColors = if (isVioletTheme) {
             intArrayOf(
                 FaithfulIconStyleMath.VIOLET_FRAME_TOP_ARGB,
@@ -649,18 +658,32 @@ object FaithfulIconRenderer {
         }
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
-                0f, rect.top, 0f, rect.bottom,
+                0f, 0f, s * 0.25f, s,
                 bgColors,
-                floatArrayOf(0f, 0.5f, 1f),
+                floatArrayOf(0f, 0.52f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
-        canvas.drawRect(rect, bgPaint)
+        canvas.drawRect(0f, 0f, s, s, bgPaint)
 
-        val sheenHeight = rect.height() * 0.11f
-        val specularPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // 2. Subtle inner radial ambient glow behind the centered logo
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                s * 0.50f, s * 0.42f, s * 0.56f,
+                intArrayOf(
+                    if (isVioletTheme) Color.argb(42, 168, 85, 247) else Color.argb(38, 16, 224, 104),
+                    Color.TRANSPARENT
+                ),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, s, s, glowPaint)
+
+        // 3. Subtle diagonal top glass specular sheen (#32FFFFFF → #00FFFFFF)
+        val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
-                0f, rect.top, 0f, rect.top + sheenHeight,
+                0f, 0f, s * 0.65f, s * 0.52f,
                 intArrayOf(
                     FaithfulIconStyleMath.SPECULAR_TOP_ARGB,
                     FaithfulIconStyleMath.SPECULAR_BOTTOM_ARGB
@@ -669,70 +692,68 @@ object FaithfulIconRenderer {
                 Shader.TileMode.CLAMP
             )
         }
-        canvas.drawRect(rect.left, rect.top, rect.right, rect.top + sheenHeight, specularPaint)
-
-        canvas.restore()
+        canvas.drawRect(0f, 0f, s, s * 0.55f, sheenPaint)
     }
 
-    private fun composeTranslucentGlassBadge(
+    private fun composeDarkGlassBadge(
         logoBitmap: Bitmap,
         sizePx: Int,
         isFullArtwork: Boolean,
         isVioletTheme: Boolean,
-        logoPadFraction: Float? = null
+        overrideLogoPadFraction: Float? = null
     ): Bitmap {
-        val out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888).apply {
-            setHasAlpha(true)
-        }
+        val out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val s = sizePx.toFloat()
-        val inset = FaithfulIconStyleMath.computeOuterInsetPx(sizePx)
-        val rimWidth = FaithfulIconStyleMath.computeRimStrokeWidthPx(sizePx)
-        val rect = RectF(inset, inset, s - inset, s - inset)
-        val cardW = rect.width()
-        val corner = FaithfulIconStyleMath.computeCornerRadiusPx(sizePx)
 
-        drawClearGlassBase(canvas, rect, corner, isVioletTheme)
+        // 1. Full-bleed opaque dark emerald-obsidian (or plum) glass base — zero transparent edges
+        drawFullBleedDarkGlassBase(canvas, sizePx, isVioletTheme)
 
-        val clipPath = Path().apply {
-            addRoundRect(rect, corner, corner, Path.Direction.CW)
+        // 2. Sleek compact theme-colored official logo (~54% scale) centered with dark glass breathing room
+        val logoPad = if (overrideLogoPadFraction != null) {
+            s * overrideLogoPadFraction
+        } else {
+            FaithfulIconStyleMath.computeLogoInsetPx(sizePx, isFullArtwork)
         }
-        val padFrac = logoPadFraction ?: if (isFullArtwork) 0.09f else 0.165f
-        val logoPad = cardW * padFrac
-        val destRect = RectF(rect.left + logoPad, rect.top + logoPad, rect.right - logoPad, rect.bottom - logoPad)
+        val destRect = RectF(logoPad, logoPad, s - logoPad, s - logoPad)
         val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             alpha = 255
         }
         canvas.save()
-        canvas.clipPath(clipPath)
         if (isFullArtwork) {
+            val corner = FaithfulIconStyleMath.computeCornerRadiusPx(sizePx) * 0.65f
             val innerClip = Path().apply {
-                addRoundRect(destRect, corner * 0.72f, corner * 0.72f, Path.Direction.CW)
+                addRoundRect(destRect, corner, corner, Path.Direction.CW)
             }
             canvas.clipPath(innerClip)
         }
         canvas.drawBitmap(logoBitmap, null, destRect, logoPaint)
         canvas.restore()
 
-        drawThemedRim(canvas, rect, corner, rimWidth, isVioletTheme)
+        // 3. Crisp bright emerald (or electric violet/magenta) glass rim
+        drawThemedRim(canvas, sizePx, isVioletTheme)
 
         return out
     }
 
     private fun drawThemedRim(
         canvas: Canvas,
-        rect: RectF,
-        corner: Float,
-        rimWidth: Float,
+        sizePx: Int,
         isVioletTheme: Boolean
     ) {
+        val s = sizePx.toFloat()
+        val inset = FaithfulIconStyleMath.computeRimInsetPx(sizePx)
+        val rimWidth = FaithfulIconStyleMath.computeRimStrokeWidthPx(sizePx)
+        val rect = RectF(inset, inset, s - inset, s - inset)
+        val corner = FaithfulIconStyleMath.computeCornerRadiusPx(sizePx)
+
         val rimGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = rimWidth * 1.6f
+            strokeWidth = rimWidth * 2.0f
             color = if (isVioletTheme) {
-                Color.argb(62, 168, 85, 247)
+                Color.argb(72, 168, 85, 247)
             } else {
-                Color.argb(56, 0, 200, 83)
+                Color.argb(68, 0, 200, 83)
             }
         }
         canvas.drawRoundRect(rect, corner, corner, rimGlowPaint)

@@ -25,6 +25,15 @@ object WallpaperFramingMath {
     const val FRAME_DELAY_ECO_MS = 66L
     const val FRAME_DELAY_BATTERY_SAVER_MS = 100L
 
+    const val DEPTH_CLOCK_PAGE_LEFT = "left"
+    const val DEPTH_CLOCK_PAGE_CENTER = "center"
+    const val DEPTH_CLOCK_PAGE_RIGHT = "right"
+    const val DEPTH_CLOCK_PAGE_ALL = "all"
+    const val DEFAULT_DEPTH_CLOCK_PAGE = DEPTH_CLOCK_PAGE_CENTER
+
+    const val DEPTH_CLOCK_FADE_FULL_RADIUS = 0.06f
+    const val DEPTH_CLOCK_FADE_ZERO_RADIUS = 0.24f
+
     data class CropTransform(
         val scale: Float,
         val translateX: Float,
@@ -143,4 +152,40 @@ object WallpaperFramingMath {
     fun zoomFloatToPercent(zoom: Float): Int = (clampZoom(zoom) * 100f).roundToInt()
 
     fun zoomPercentToFloat(percent: Int): Float = clampZoom(percent / 100f)
+
+    fun normalizeDepthClockPage(pageMode: String?): String = when (pageMode) {
+        DEPTH_CLOCK_PAGE_LEFT -> DEPTH_CLOCK_PAGE_LEFT
+        DEPTH_CLOCK_PAGE_CENTER -> DEPTH_CLOCK_PAGE_CENTER
+        DEPTH_CLOCK_PAGE_RIGHT -> DEPTH_CLOCK_PAGE_RIGHT
+        DEPTH_CLOCK_PAGE_ALL -> DEPTH_CLOCK_PAGE_ALL
+        else -> DEFAULT_DEPTH_CLOCK_PAGE
+    }
+
+    /**
+     * Computes smooth swipe-fade opacity (`0f..1f`) for the Lock-Screen Depth Clock based on the
+     * launcher's normalized horizontal scroll offset [xOffset] (`0f..1f`) and selected [pageMode]:
+     * - `all`: always `1f`
+     * - `left` (`0.0f`), `center` (`0.5f`, default), `right` (`1.0f`):
+     *   - `1f` when `|xOffset - target| <= 0.06f`
+     *   - smoothstep fade from `1f` → `0f` across `0.06f..0.24f`
+     *   - `0f` when `|xOffset - target| >= 0.24f` (completely invisible on adjacent pages)
+     */
+    fun computeDepthClockPageAlpha(xOffset: Float, pageMode: String): Float {
+        val normalized = normalizeDepthClockPage(pageMode)
+        if (normalized == DEPTH_CLOCK_PAGE_ALL) return 1f
+
+        val target = when (normalized) {
+            DEPTH_CLOCK_PAGE_LEFT -> 0.0f
+            DEPTH_CLOCK_PAGE_RIGHT -> 1.0f
+            else -> 0.5f
+        }
+        val safeOffset = if (xOffset.isNaN()) 0.5f else xOffset.coerceIn(0f, 1f)
+        val dist = kotlin.math.abs(safeOffset - target)
+        if (dist <= DEPTH_CLOCK_FADE_FULL_RADIUS) return 1f
+        if (dist >= DEPTH_CLOCK_FADE_ZERO_RADIUS) return 0f
+
+        val t = ((dist - DEPTH_CLOCK_FADE_FULL_RADIUS) /
+            (DEPTH_CLOCK_FADE_ZERO_RADIUS - DEPTH_CLOCK_FADE_FULL_RADIUS)).coerceIn(0f, 1f)
+        return 1f - (t * t * (3f - 2f * t))
+    }
 }

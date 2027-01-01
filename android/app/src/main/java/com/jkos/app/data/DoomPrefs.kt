@@ -25,6 +25,11 @@ object DoomPrefs {
     const val KEY_WALLPAPER_PARALLAX_ENABLED = "wallpaper_parallax_enabled"
     const val KEY_DEPTH_CLOCK_ENABLED = "wallpaper_depth_clock_enabled"
     const val KEY_DEPTH_CLOCK_Y = "wallpaper_depth_clock_y"
+    const val KEY_DEPTH_CLOCK_PAGE = "wallpaper_depth_clock_page"
+    const val PAGE_LEFT = WallpaperFramingMath.DEPTH_CLOCK_PAGE_LEFT
+    const val PAGE_CENTER = WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER
+    const val PAGE_RIGHT = WallpaperFramingMath.DEPTH_CLOCK_PAGE_RIGHT
+    const val PAGE_ALL = WallpaperFramingMath.DEPTH_CLOCK_PAGE_ALL
     const val INTENSITY_ECO = "eco"
     const val INTENSITY_NORMAL = "normal"
 
@@ -164,6 +169,17 @@ object DoomPrefs {
     fun setDepthClockY(context: Context, y: Float) {
         prefs(context).edit()
             .putFloat(KEY_DEPTH_CLOCK_Y, LiquidGlassClockSpec.clampDepthClockY(y))
+            .apply()
+    }
+
+    fun getDepthClockPage(context: Context): String =
+        WallpaperFramingMath.normalizeDepthClockPage(
+            prefs(context).getString(KEY_DEPTH_CLOCK_PAGE, PAGE_CENTER)
+        )
+
+    fun setDepthClockPage(context: Context, pageMode: String) {
+        prefs(context).edit()
+            .putString(KEY_DEPTH_CLOCK_PAGE, WallpaperFramingMath.normalizeDepthClockPage(pageMode))
             .apply()
     }
 

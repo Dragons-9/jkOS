@@ -180,4 +180,45 @@ class WallpaperFramingMathTest {
             assertEquals(0f, pRight.y - pLeft.y, 0.01f)
         }
     }
+
+    @Test
+    fun computeDepthClockPageAlpha_showsOnSelectedHomePageAndFadesCleanlyToZeroOnAdjacentPages() {
+        // Default center (Page 2 of 3-page Xiaomi setup: pages at 0.0, 0.5, 1.0)
+        assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.50f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER), 0.0001f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.55f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER), 0.0001f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.44f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER), 0.0001f)
+
+        // Mid-swipe smoothstep fade
+        val midFadeLeft = WallpaperFramingMath.computeDepthClockPageAlpha(0.35f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER)
+        val midFadeRight = WallpaperFramingMath.computeDepthClockPageAlpha(0.65f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER)
+        assertEquals(0.5f, midFadeLeft, 0.02f)
+        assertEquals(0.5f, midFadeRight, 0.02f)
+        assertTrue(WallpaperFramingMath.computeDepthClockPageAlpha(0.40f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER) > midFadeLeft)
+        assertTrue(WallpaperFramingMath.computeDepthClockPageAlpha(0.30f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER) < midFadeLeft)
+
+        // Strictly 0f on adjacent pages (Page 1 = 0.0f, Page 3 = 1.0f)
+        assertEquals(0.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.0f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER), 0.0001f)
+        assertEquals(0.0f, WallpaperFramingMath.computeDepthClockPageAlpha(1.0f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER), 0.0001f)
+        assertEquals(0.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.26f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER), 0.0001f)
+
+        // Left (Page 1 = 0.0f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.0f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_LEFT), 0.0001f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.06f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_LEFT), 0.0001f)
+        assertEquals(0.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.50f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_LEFT), 0.0001f)
+        assertEquals(0.0f, WallpaperFramingMath.computeDepthClockPageAlpha(1.0f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_LEFT), 0.0001f)
+
+        // Right (Page 3 = 1.0f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(1.0f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_RIGHT), 0.0001f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.94f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_RIGHT), 0.0001f)
+        assertEquals(0.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.50f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_RIGHT), 0.0001f)
+        assertEquals(0.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.0f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_RIGHT), 0.0001f)
+
+        // All pages: always 1f
+        assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.0f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_ALL), 0.0001f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(0.5f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_ALL), 0.0001f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(1.0f, WallpaperFramingMath.DEPTH_CLOCK_PAGE_ALL), 0.0001f)
+
+        // NaN and unknown mode fall back safely to center (0.5f -> 1.0f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(Float.NaN, "unknown_mode"), 0.0001f)
+    }
 }

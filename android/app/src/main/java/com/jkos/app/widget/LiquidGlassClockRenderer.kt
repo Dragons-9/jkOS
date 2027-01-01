@@ -37,6 +37,9 @@ object LiquidGlassClockSpec {
      */
     const val USE_OUTER_SILHOUETTE_RIM_MASK = true
 
+    /** Depth Clock hero renders the French date cleanly above HH:mm inside the cached bitmap. */
+    const val DEPTH_HERO_SHOWS_DATE_ABOVE = true
+
     const val RIM_BOTTOM_EMERALD_ARGB: Int = 0xAA20E880.toInt()
     const val RIM_BOTTOM_VIOLET_ARGB: Int = 0xB4E040FB.toInt()
 
@@ -105,7 +108,8 @@ object LiquidGlassClockSpec {
 /**
  * High-resolution 2x supersampled multi-theme Liquid Glass clock renderer shared by:
  * 1. [ClockWidgetProvider] (4x2 & 2x2 resizable widgets — emerald rim on `doom_emerald`, violet/magenta on `phantom_violet`)
- * 2. [com.jkos.app.wallpaper.DoomLiveWallpaperService] (real Lock-Screen Depth Clock behind Doom's hood).
+ * 2. [com.jkos.app.wallpaper.DoomLiveWallpaperService] (real Lock-Screen Depth Clock behind Doom's hood,
+ *    with crisp French date `EEE d MMM` rendered cleanly ABOVE the giant `HH:mm` numerals).
  */
 object LiquidGlassClockRenderer {
 
@@ -135,14 +139,15 @@ object LiquidGlassClockRenderer {
         isVioletTheme: Boolean = false
     ): Bitmap {
         val safeW = outWidth.coerceIn(120, 1400)
-        val safeH = outHeight.coerceIn(64, 700)
+        val safeH = outHeight.coerceIn(64, 720)
         val supersample = if (isDepthHero) 1.5f else 2.0f
         val rw = (safeW * supersample).roundToInt().coerceAtMost(1800)
-        val rh = (safeH * supersample).roundToInt().coerceAtMost(960)
+        val rh = (safeH * supersample).roundToInt().coerceAtMost(1020)
 
         val hiRes = Bitmap.createBitmap(rw, rh, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(hiRes)
         val hasDate = !dateText.isNullOrBlank()
+        val dateAbove = isDepthHero && hasDate
 
         val timePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             typeface = displayTypeface
@@ -152,7 +157,11 @@ object LiquidGlassClockRenderer {
         }
 
         val maxTimeW = rw * (if (isDepthHero) 0.88f else 0.86f)
-        val maxTimeH = rh * (if (hasDate) 0.62f else 0.82f)
+        val maxTimeH = rh * when {
+            dateAbove -> 0.68f
+            hasDate -> 0.62f
+            else -> 0.82f
+        }
         var textSize = maxTimeH * 1.18f
         val bounds = Rect()
         timePaint.textSize = textSize
@@ -166,12 +175,16 @@ object LiquidGlassClockRenderer {
         timePaint.getTextBounds(timeText, 0, timeText.length, bounds)
 
         val cx = rw * 0.5f
-        val blockCenterY = if (hasDate) rh * 0.41f else rh * 0.52f
+        val blockCenterY = when {
+            dateAbove -> rh * 0.60f
+            hasDate -> rh * 0.41f
+            else -> rh * 0.52f
+        }
         val baselineY = blockCenterY - (bounds.top + bounds.bottom) * 0.5f
         val glyphTop = baselineY + bounds.top
         val glyphBottom = baselineY + bounds.bottom
 
-        // 1. Soft atmospheric depth shadow
+        // 1. Soft atmospheric depth shadow for HH:mm
         val shadowPaint = Paint(timePaint).apply {
             style = Paint.Style.FILL
             color = if (isVioletTheme) {
@@ -281,28 +294,80 @@ object LiquidGlassClockRenderer {
         }
         canvas.drawText(timeText, cx, baselineY, sheenPaint)
 
-        // 5. Tiny crisp date underneath (for home-screen widgets)
+        // 5. Crisp Liquid Glass Date (ABOVE HH:mm for Depth Clock hero, underneath for home-screen widgets)
         if (hasDate && dateText != null) {
-            val dateSize = (textSize * 0.215f).coerceIn(18f * supersample * 0.5f, rh * 0.17f)
-            val datePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-                typeface = dateTypeface
-                textAlign = Paint.Align.CENTER
-                this.textSize = dateSize
-                letterSpacing = 0.08f
-                color = if (isVioletTheme) {
-                    Color.argb(224, 240, 226, 255)
-                } else {
-                    Color.argb(218, 224, 244, 234)
+            if (dateAbove) {
+                val dateSize = (textSize * 0.21f).coerceIn(22f * supersample * 0.5f, rh * 0.145f)
+                val dateBaselineY = (glyphTop - dateSize * 0.55f).coerceAtLeast(dateSize * 1.15f)
+                val dateBasePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                    typeface = dateTypeface
+                    textAlign = Paint.Align.CENTER
+                    this.textSize = dateSize
+                    letterSpacing = 0.10f
                 }
-                setShadowLayer(
-                    dateSize * 0.24f,
-                    0f,
-                    dateSize * 0.08f,
-                    if (isVioletTheme) Color.argb(135, 10, 2, 16) else Color.argb(135, 0, 8, 4)
-                )
+
+                // Soft depth shadow
+                val dateShadowPaint = Paint(dateBasePaint).apply {
+                    style = Paint.Style.FILL
+                    color = Color.argb(120, 2, 10, 6)
+                    setShadowLayer(dateSize * 0.28f, 0f, dateSize * 0.08f, Color.argb(165, 0, 8, 4))
+                }
+                canvas.drawText(dateText, cx, dateBaselineY, dateShadowPaint)
+
+                // Subtle outer frosted rim (DST_OUT punch-out for crispness)
+                val dateRimPaint = Paint(dateBasePaint).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = (1.6f * supersample).coerceAtLeast(1.6f)
+                    strokeJoin = Paint.Join.ROUND
+                    color = Color.argb(170, 214, 255, 232)
+                }
+                val datePunchPaint = Paint(dateBasePaint).apply {
+                    style = Paint.Style.FILL
+                    color = Color.BLACK
+                    xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+                }
+                val dateLayer = canvas.saveLayer(0f, 0f, rw.toFloat(), rh.toFloat(), null)
+                canvas.drawText(dateText, cx, dateBaselineY, dateRimPaint)
+                canvas.drawText(dateText, cx, dateBaselineY, datePunchPaint)
+                canvas.restoreToCount(dateLayer)
+
+                // Translucent frosted icy-emerald glass fill
+                val dateFillPaint = Paint(dateBasePaint).apply {
+                    style = Paint.Style.FILL
+                    shader = LinearGradient(
+                        0f, dateBaselineY - dateSize,
+                        0f, dateBaselineY + dateSize * 0.2f,
+                        intArrayOf(
+                            Color.argb(232, 240, 255, 247),
+                            Color.argb(185, 190, 242, 214)
+                        ),
+                        null,
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawText(dateText, cx, dateBaselineY, dateFillPaint)
+            } else {
+                val dateSize = (textSize * 0.215f).coerceIn(18f * supersample * 0.5f, rh * 0.17f)
+                val datePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                    typeface = dateTypeface
+                    textAlign = Paint.Align.CENTER
+                    this.textSize = dateSize
+                    letterSpacing = 0.08f
+                    color = if (isVioletTheme) {
+                        Color.argb(224, 240, 226, 255)
+                    } else {
+                        Color.argb(218, 224, 244, 234)
+                    }
+                    setShadowLayer(
+                        dateSize * 0.24f,
+                        0f,
+                        dateSize * 0.08f,
+                        if (isVioletTheme) Color.argb(135, 10, 2, 16) else Color.argb(135, 0, 8, 4)
+                    )
+                }
+                val dateY = (glyphBottom + dateSize * 1.45f).coerceAtMost(rh - dateSize * 0.35f)
+                canvas.drawText(dateText, cx, dateY, datePaint)
             }
-            val dateY = (glyphBottom + dateSize * 1.45f).coerceAtMost(rh - dateSize * 0.35f)
-            canvas.drawText(dateText, cx, dateY, datePaint)
         }
 
         if (rw == safeW && rh == safeH) return hiRes

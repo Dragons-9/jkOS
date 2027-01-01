@@ -578,6 +578,68 @@
                         app:thumbColor="@color/doom_emerald_vivid"
                         app:trackColorActive="@color/doom_emerald_vivid"
                         app:trackColorInactive="@color/doom_emerald_dark_tint" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/wallpaper_depth_clock_page_label"
+                        android:textColor="@color/doom_text_secondary"
+                        android:textSize="12sp" />
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:scrollbars="none">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chip_group_depth_clock_page"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:chipSpacingHorizontal="8dp"
+                            app:selectionRequired="true"
+                            app:singleLine="true"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_depth_page_left"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="true"
+                                android:text="@string/wallpaper_depth_clock_page_left"
+                                android:textSize="11sp"
+                                app:chipMinTouchTargetSize="34dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_depth_page_center"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="true"
+                                android:checked="true"
+                                android:text="@string/wallpaper_depth_clock_page_center"
+                                android:textSize="11sp"
+                                app:chipMinTouchTargetSize="34dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_depth_page_right"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="true"
+                                android:text="@string/wallpaper_depth_clock_page_right"
+                                android:textSize="11sp"
+                                app:chipMinTouchTargetSize="34dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_depth_page_all"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="true"
+                                android:text="@string/wallpaper_depth_clock_page_all"
+                                android:textSize="11sp"
+                                app:chipMinTouchTargetSize="34dp" />
+                        </com.google.android.material.chip.ChipGroup>
+                    </HorizontalScrollView>
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

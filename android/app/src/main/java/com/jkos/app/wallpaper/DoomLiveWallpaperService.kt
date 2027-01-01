@@ -104,6 +104,7 @@ class DoomLiveWallpaperService : WallpaperService() {
         private var surfaceWidth = 0
         private var surfaceHeight = 0
         private var parallaxOffset = 0.5f
+        private var currentPageOffset = 0.5f
 
         private var activeTheme: ThemePack = ThemeEngine.defaultTheme
         private var animEnabled = true
@@ -118,6 +119,7 @@ class DoomLiveWallpaperService : WallpaperService() {
         private var parallaxEnabled = WallpaperFramingMath.DEFAULT_PARALLAX_ENABLED
         private var depthClockEnabled = LiquidGlassClockSpec.DEFAULT_DEPTH_CLOCK_ENABLED
         private var depthClockY = LiquidGlassClockSpec.DEFAULT_DEPTH_CLOCK_Y
+        private var depthClockPageMode = DoomPrefs.PAGE_CENTER
 
         private var cachedWallpaper: Bitmap? = null
         private var cachedForegroundCutout: Bitmap? = null
@@ -143,6 +145,7 @@ class DoomLiveWallpaperService : WallpaperService() {
         private var eyeFlickerDurationSec = 0.24f
 
         private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val depthClockPaint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val topScrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var topScrimBuiltHeight = -1
         private var topScrimBuiltThemeId: String? = null
@@ -276,11 +279,14 @@ class DoomLiveWallpaperService : WallpaperService() {
             }
         }
 
+        private fun needsOffsetNotifications(): Boolean =
+            parallaxEnabled || (depthClockEnabled && depthClockPageMode != DoomPrefs.PAGE_ALL)
+
         override fun onCreate(surfaceHolder: SurfaceHolder?) {
             super.onCreate(surfaceHolder)
             refreshPrefs()
             refreshPowerSaveMode()
-            setOffsetNotificationsEnabled(parallaxEnabled)
+            setOffsetNotificationsEnabled(needsOffsetNotifications())
             DoomPrefs.prefs(applicationContext).registerOnSharedPreferenceChangeListener(this)
             registerPowerSaveReceiver()
         }
@@ -304,14 +310,16 @@ class DoomLiveWallpaperService : WallpaperService() {
                 key == DoomPrefs.KEY_WALLPAPER_PAN_X ||
                 key == DoomPrefs.KEY_WALLPAPER_PARALLAX_ENABLED ||
                 key == DoomPrefs.KEY_DEPTH_CLOCK_ENABLED ||
-                key == DoomPrefs.KEY_DEPTH_CLOCK_Y
+                key == DoomPrefs.KEY_DEPTH_CLOCK_Y ||
+                key == DoomPrefs.KEY_DEPTH_CLOCK_PAGE
 
             if (!isAnimKey && !isWallpaperKey && !isThemeKey) return
 
-            val prevParallax = parallaxEnabled
+            val prevNeedOffsets = needsOffsetNotifications()
             refreshPrefs()
-            if (prevParallax != parallaxEnabled) {
-                setOffsetNotificationsEnabled(parallaxEnabled)
+            val nextNeedOffsets = needsOffsetNotifications()
+            if (prevNeedOffsets != nextNeedOffsets) {
+                setOffsetNotificationsEnabled(nextNeedOffsets)
             }
 
             if (surfaceWidth <= 0 || surfaceHeight <= 0) return
@@ -366,7 +374,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                 val prevThemeId = activeTheme.id
                 refreshPrefs()
                 refreshPowerSaveMode()
-                setOffsetNotificationsEnabled(parallaxEnabled)
+                setOffsetNotificationsEnabled(needsOffsetNotifications())
                 if (prevThemeId != activeTheme.id) {
                     rebuildTopScrimShader(surfaceHeight)
                 }
@@ -396,10 +404,15 @@ class DoomLiveWallpaperService : WallpaperService() {
             xPixelOffset: Int,
             yPixelOffset: Int
         ) {
-            if (!parallaxEnabled) return
             val clamped = xOffset.coerceIn(0f, 1f)
-            if (abs(clamped - parallaxOffset) < 0.002f) return
-            parallaxOffset = clamped
+            val pageChanged = abs(clamped - currentPageOffset) >= 0.002f
+            currentPageOffset = clamped
+            if (parallaxEnabled) {
+                parallaxOffset = clamped
+            }
+            val shouldRedrawForClock = depthClockEnabled && depthClockPageMode != DoomPrefs.PAGE_ALL
+            if (!parallaxEnabled && !shouldRedrawForClock) return
+            if (!pageChanged) return
             if (visible) {
                 drawFrame(advanceAnimation = false)
             }
@@ -471,6 +484,7 @@ class DoomLiveWallpaperService : WallpaperService() {
             parallaxEnabled = DoomPrefs.isWallpaperParallaxEnabled(applicationContext)
             depthClockEnabled = DoomPrefs.isDepthClockEnabled(applicationContext)
             depthClockY = DoomPrefs.getDepthClockY(applicationContext)
+            depthClockPageMode = DoomPrefs.getDepthClockPage(applicationContext)
         }
 
         private fun ensureWallpaperLoaded() {
@@ -552,7 +566,7 @@ class DoomLiveWallpaperService : WallpaperService() {
         private fun ensureDepthClockBitmap(transform: WallpaperFramingMath.CropTransform): Bitmap? {
             val minuteKey = System.currentTimeMillis() / 60_000L
             val targetW = (transform.scaledWidth * 0.88f).roundToInt().coerceIn(320, 1280)
-            val targetH = (transform.scaledHeight * 0.24f).roundToInt().coerceIn(140, 560)
+            val targetH = (transform.scaledHeight * 0.28f).roundToInt().coerceIn(170, 640)
 
             val existing = cachedDepthClockBitmap
             if (existing != null && !existing.isRecycled &&
@@ -564,10 +578,10 @@ class DoomLiveWallpaperService : WallpaperService() {
             }
 
             val minuteChanged = minuteKey != cachedDepthClockMinuteKey
-            val (timeText, _) = LiquidGlassClockRenderer.currentTimeAndDate()
+            val (timeText, dateText) = LiquidGlassClockRenderer.currentTimeAndDate()
             val fresh = LiquidGlassClockRenderer.renderSculptedClockBitmap(
                 timeText = timeText,
-                dateText = null,
+                dateText = dateText,
                 outWidth = targetW,
                 outHeight = targetH,
                 isDepthHero = true,
@@ -992,13 +1006,23 @@ class DoomLiveWallpaperService : WallpaperService() {
             drawLeft: Float,
             headBreathDy: Float
         ) {
+            val pageAlpha = WallpaperFramingMath.computeDepthClockPageAlpha(
+                xOffset = currentPageOffset,
+                pageMode = depthClockPageMode
+            )
+            if (pageAlpha <= 0.01f) {
+                ClockWidgetProvider.refreshIfMinuteChanged(applicationContext)
+                return
+            }
+
             val clockBmp = ensureDepthClockBitmap(transform)
             if (clockBmp != null && !clockBmp.isRecycled) {
                 val anchorX = WallpaperFramingMath.mapImageXToScreen(0.50f, transform, drawLeft)
                 val anchorY = WallpaperFramingMath.mapImageYToScreen(depthClockY, transform)
                 val left = anchorX - clockBmp.width * 0.5f
-                val top = anchorY - clockBmp.height * 0.5f
-                canvas.drawBitmap(clockBmp, left, top, bitmapPaint)
+                val top = anchorY - clockBmp.height * 0.54f
+                depthClockPaint.alpha = (255f * pageAlpha).roundToInt().coerceIn(0, 255)
+                canvas.drawBitmap(clockBmp, left, top, depthClockPaint)
             }
 
             val fg = cachedForegroundCutout

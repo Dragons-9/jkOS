@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">jkOS</string>
     <string name="brand_header_title">jkOS</string>
-    <string name="brand_header_badge">v2.0 • HyperOS</string>
+    <string name="brand_header_badge">v2.1 • HyperOS</string>
 
     <!-- Bottom Floating Nav Tabs -->
     <string name="nav_home">Accueil</string>
@@ -48,6 +48,11 @@
     <string name="wallpaper_parallax_label">Parallaxe au défilement</string>
     <string name="wallpaper_depth_clock_label">Horloge profondeur (derrière la capuche)</string>
     <string name="wallpaper_depth_clock_y_label">Hauteur horloge</string>
+    <string name="wallpaper_depth_clock_page_label">Page de l\'horloge</string>
+    <string name="wallpaper_depth_clock_page_left">Page 1</string>
+    <string name="wallpaper_depth_clock_page_center">Accueil (2)</string>
+    <string name="wallpaper_depth_clock_page_right">Page 3</string>
+    <string name="wallpaper_depth_clock_page_all">Toutes</string>
     <string name="wallpaper_percent_format">%1$d %%</string>
 
     <string name="home_steps_title">PRÊT EN 3 ÉTAPES</string>

@@ -13,7 +13,10 @@ class LiquidGlassClockRendererTest {
     fun depthClockDefaultsAndClamping_areSafeAndEnabledByDefault() {
         assertEquals("wallpaper_depth_clock_enabled", DoomPrefs.KEY_DEPTH_CLOCK_ENABLED)
         assertEquals("wallpaper_depth_clock_y", DoomPrefs.KEY_DEPTH_CLOCK_Y)
+        assertEquals("wallpaper_depth_clock_page", DoomPrefs.KEY_DEPTH_CLOCK_PAGE)
+        assertEquals("center", DoomPrefs.PAGE_CENTER)
         assertTrue(LiquidGlassClockSpec.DEFAULT_DEPTH_CLOCK_ENABLED)
+        assertTrue(LiquidGlassClockSpec.DEPTH_HERO_SHOWS_DATE_ABOVE)
         assertEquals(0.21f, LiquidGlassClockSpec.DEFAULT_DEPTH_CLOCK_Y, 0.0001f)
 
         assertEquals(LiquidGlassClockSpec.MIN_DEPTH_CLOCK_Y, LiquidGlassClockSpec.clampDepthClockY(0.02f), 0.0001f)

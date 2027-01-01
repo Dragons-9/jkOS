@@ -454,7 +454,15 @@ class MainActivity : AppCompatActivity() {
             intArrayOf(onAccent, textPrimary)
         )
 
-        listOf(iconsTab.chipStyleFaithful, iconsTab.chipStyleClassic).forEach { chip ->
+        val home = binding.tabHome
+        listOf(
+            iconsTab.chipStyleFaithful,
+            iconsTab.chipStyleClassic,
+            home.chipDepthPageLeft,
+            home.chipDepthPageCenter,
+            home.chipDepthPageRight,
+            home.chipDepthPageAll
+        ).forEach { chip ->
             chip.chipBackgroundColor = chipBgStates
             chip.setTextColor(chipTextStates)
             chip.chipStrokeWidth = 2f
@@ -691,6 +699,25 @@ class MainActivity : AppCompatActivity() {
             val pct = value.roundToInt().coerceIn(13, 28)
             DoomPrefs.setDepthClockY(this, LiquidGlassClockSpec.depthClockPercentToY(pct))
             home.txtDepthClockYValue.text = getString(R.string.wallpaper_percent_format, pct)
+        }
+
+        val initialDepthPage = DoomPrefs.getDepthClockPage(this)
+        home.chipDepthPageLeft.isChecked = (initialDepthPage == DoomPrefs.PAGE_LEFT)
+        home.chipDepthPageCenter.isChecked = (initialDepthPage == DoomPrefs.PAGE_CENTER)
+        home.chipDepthPageRight.isChecked = (initialDepthPage == DoomPrefs.PAGE_RIGHT)
+        home.chipDepthPageAll.isChecked = (initialDepthPage == DoomPrefs.PAGE_ALL)
+
+        home.chipDepthPageLeft.setOnClickListener {
+            DoomPrefs.setDepthClockPage(this, DoomPrefs.PAGE_LEFT)
+        }
+        home.chipDepthPageCenter.setOnClickListener {
+            DoomPrefs.setDepthClockPage(this, DoomPrefs.PAGE_CENTER)
+        }
+        home.chipDepthPageRight.setOnClickListener {
+            DoomPrefs.setDepthClockPage(this, DoomPrefs.PAGE_RIGHT)
+        }
+        home.chipDepthPageAll.setOnClickListener {
+            DoomPrefs.setDepthClockPage(this, DoomPrefs.PAGE_ALL)
         }
 
         home.rowStepWallpaper.setOnClickListener { launchLiveWallpaperPicker() }

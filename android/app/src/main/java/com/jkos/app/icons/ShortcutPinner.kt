@@ -12,8 +12,8 @@ import com.jkos.app.theme.ThemeEngine
 
 /**
  * 1-tap & sequential batch shortcut pinning onto stock HyperOS / Android launchers via ShortcutManagerCompat.
- * Renders theme-aware clear-glass bitmaps via [FaithfulIconRenderer] (Fidèles Auto vs Classiques Doom,
- * emerald plate+rim for `doom_emerald`, deep plum + electric violet/magenta for `phantom_violet`).
+ * Renders full-bleed opaque dark emerald-obsidian (or plum-violet) glass bitmaps via [FaithfulIconRenderer]
+ * so HyperOS's white shortcut backdrop never turns icons grey or adds a white border.
  */
 object ShortcutPinner {
 
@@ -59,10 +59,10 @@ object ShortcutPinner {
                 useFaithfulStyle = useFaithful,
                 isVioletTheme = isViolet
             )
-            val alphaBitmap = if (resolved.config == Bitmap.Config.ARGB_8888 && resolved.hasAlpha()) {
+            val safeBitmap = if (resolved.config == Bitmap.Config.ARGB_8888) {
                 resolved
             } else {
-                resolved.copy(Bitmap.Config.ARGB_8888, false).apply { setHasAlpha(true) }
+                resolved.copy(Bitmap.Config.ARGB_8888, false)
             }
             val shortcut = ShortcutInfoCompat.Builder(
                 context,
@@ -70,7 +70,7 @@ object ShortcutPinner {
             )
                 .setShortLabel(entry.displayName)
                 .setLongLabel(entry.displayName)
-                .setIcon(IconCompat.createWithBitmap(alphaBitmap))
+                .setIcon(IconCompat.createWithBitmap(safeBitmap))
                 .setIntent(launchIntent)
                 .build()
 
