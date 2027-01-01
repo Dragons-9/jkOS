@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">jkOS</string>
     <string name="brand_header_title">jkOS</string>
-    <string name="brand_header_badge">v2.2 • HyperOS</string>
+    <string name="brand_header_badge">v2.2.1 • HyperOS</string>
 
     <!-- Bottom Floating Nav Tabs -->
     <string name="nav_home">Accueil</string>
@@ -52,7 +52,7 @@
     <string name="wallpaper_depth_clock_page_label">Page de l\'horloge</string>
     <string name="wallpaper_depth_clock_page_item">Page %1$d</string>
     <string name="wallpaper_depth_clock_page_all">Toutes</string>
-    <string name="wallpaper_depth_clock_scroll_note">Info : HyperOS ne transmet pas encore le défilement des pages — horloge maintenue visible. Active le défilement du fond d\'écran si disponible, ou choisis Toutes.</string>
+    <string name="wallpaper_depth_clock_scroll_note">HyperOS ne transmet pas le changement de page aux fonds animés. Pour une horloge sur 1 seule page, désactive l\'horloge profondeur et pose le widget Horloge sur ta page principale.</string>
     <string name="wallpaper_percent_format">%1$d %%</string>
 
     <string name="home_steps_title">PRÊT EN 3 ÉTAPES</string>

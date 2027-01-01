@@ -10,6 +10,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.hardware.Sensor
@@ -160,6 +162,9 @@ class DoomLiveWallpaperService : WallpaperService() {
 
         private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val depthClockPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val depthMaskErasePaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+        }
         private val topScrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var topScrimBuiltHeight = -1
         private var topScrimBuiltThemeId: String? = null
@@ -1133,24 +1138,32 @@ class DoomLiveWallpaperService : WallpaperService() {
                 return
             }
 
-            val clockBmp = ensureDepthClockBitmap(transform)
-            if (clockBmp != null && !clockBmp.isRecycled) {
-                val anchorX = WallpaperFramingMath.mapImageXToScreen(0.50f, transform, drawLeft)
-                val anchorY = WallpaperFramingMath.mapImageYToScreen(depthClockY, transform, drawTop)
-                val left = anchorX - clockBmp.width * 0.5f
-                val top = anchorY - clockBmp.height * 0.54f
-                depthClockPaint.alpha = (255f * pageAlpha).roundToInt().coerceIn(0, 255)
-                canvas.drawBitmap(clockBmp, left, top, depthClockPaint)
-            }
+            val clockBmp = ensureDepthClockBitmap(transform) ?: return
+            if (clockBmp.isRecycled) return
+
+            val anchorX = WallpaperFramingMath.mapImageXToScreen(0.50f, transform, drawLeft)
+            val anchorY = WallpaperFramingMath.mapImageYToScreen(depthClockY, transform, drawTop)
+            val left = anchorX - clockBmp.width * 0.5f
+            val top = anchorY - clockBmp.height * 0.54f
+
+            // Mask ONLY the clock pixels inside an offscreen layer bounded to the clock rect using
+            // DST_OUT with doom_user_custom_fg.png — NEVER paste fg pixels onto the wallpaper and
+            // NEVER clip across Doom's torso, guaranteeing 0% possible horizontal color/brightness seam!
+            val saveCount = canvas.saveLayer(
+                left,
+                top,
+                left + clockBmp.width.toFloat(),
+                top + clockBmp.height.toFloat(),
+                null
+            )
+            depthClockPaint.alpha = (255f * pageAlpha).roundToInt().coerceIn(0, 255)
+            canvas.drawBitmap(clockBmp, left, top, depthClockPaint)
 
             val fg = cachedForegroundCutout
             if (fg != null && !fg.isRecycled) {
-                val clipBottom = WallpaperFramingMath.mapImageYToScreen(0.41f, transform, drawTop)
-                canvas.save()
-                canvas.clipRect(0f, 0f, surfaceWidth.toFloat(), clipBottom)
-                canvas.drawBitmap(fg, drawLeft, drawTop + headBreathDy, bitmapPaint)
-                canvas.restore()
+                canvas.drawBitmap(fg, drawLeft, drawTop + headBreathDy, depthMaskErasePaint)
             }
+            canvas.restoreToCount(saveCount)
         }
 
         private fun drawShoulderEmeraldBacklight(

@@ -1,23 +1,23 @@
-# jkOS v2.2.0 — Multi-Theme AMOLED & Liquid Glass Suite for Android / HyperOS
+# jkOS v2.2.1 — Multi-Theme AMOLED & Liquid Glass Suite for Android / HyperOS
 
 **jkOS** est une application Android native (Kotlin, **100 % gratuite, sans pub**) conçue pour personnaliser ton écran d'accueil Android / Xiaomi HyperOS **sans remplacer le lanceur d'origine** (gestes natifs et dossiers préservés).
 
-> **EN:** *jkOS v2.2.0 is a 100% free, multi-theme native Kotlin Android app featuring a GPU AMOLED live wallpaper with Lock-Screen Depth Clock (refined French date, auto-detected launcher page count, smart HyperOS fallback), responsive 3D tilt + scroll parallax, HyperOS-proof dark emerald-obsidian glass icons with smart installed-app detection & batch pinning, 24 curated MCU + vector visuals with 1-tap Gallery export, and 4 sculpted Liquid Glass widget families—while keeping your stock launcher and gestures intact.*
+> **EN:** *jkOS v2.2.1 is a 100% free, multi-theme native Kotlin Android app featuring a GPU AMOLED live wallpaper with seamless DST_OUT Lock-Screen Depth Clock (refined French date, auto-detected launcher page count, smart HyperOS fallback), responsive 3D tilt + scroll parallax, HyperOS-proof dark emerald-obsidian glass icons with smart installed-app detection & batch pinning, 24 curated MCU + vector visuals with 1-tap Gallery export, and 4 sculpted Liquid Glass widget families—while keeping your stock launcher and gestures intact.*
 
 ---
 
 ## Téléchargement / Download
 
-- **APK Release signé (v2.2.0)** : [`releases/jkOS-v2.2.0.apk`](releases/jkOS-v2.2.0.apk)
-- **Versions précédentes** : [`v2.1.0`](releases/jkOS-v2.1.0.apk) · [`v2.0.0`](releases/jkOS-v2.0.0.apk) · [`v1.2.0`](releases/jkOS-v1.2.0.apk) · [`v1.1.0`](releases/jkOS-v1.1.0.apk) · [`v1.0.0`](releases/jkOS-v1.0.0.apk)
+- **APK Release signé (v2.2.1)** : [`releases/jkOS-v2.2.1.apk`](releases/jkOS-v2.2.1.apk)
+- **Versions précédentes** : [`v2.2.0`](releases/jkOS-v2.2.0.apk) · [`v2.1.0`](releases/jkOS-v2.1.0.apk) · [`v2.0.0`](releases/jkOS-v2.0.0.apk) · [`v1.2.0`](releases/jkOS-v1.2.0.apk) · [`v1.1.0`](releases/jkOS-v1.1.0.apk) · [`v1.0.0`](releases/jkOS-v1.0.0.apk)
 - **Compatibilité** : Android 8.0+ (`minSdk = 26`, `targetSdk = 35`), optimisé Xiaomi HyperOS (écrans AMOLED 20:9).
 
 ---
 
-## Nouveautés & Fonctionnalités clés (`v2.2.0`)
+## Nouveautés & Fonctionnalités clés (`v2.2.1`)
 
 - **Moteur Multi-Thème (1-tap)** — Change instantanément l'interface Liquid Glass, les aurores animées, le fond d'écran animé, les icônes verre sombre et tous les widgets :
-  1. **Dr. Doom — Emerald** *(défaut)* : Noir AMOLED `#050806`, vert émeraude `#00C853` / `#10E068`, cape animée `16×24` au vent, respiration subtile, lueur oculaire du casque d'Iron Man, **horloge profondeur avec date FR affinée derrière la capuche** (détection automatique du nombre de pages du lanceur, repli intelligent HyperOS et mise en cache 1×/min) et 24 visuels MCU + vectoriels nettoyés.
+  1. **Dr. Doom — Emerald** *(défaut)* : Noir AMOLED `#050806`, vert émeraude `#00C853` / `#10E068`, cape animée `16×24` au vent, respiration subtile, lueur oculaire du casque d'Iron Man, **horloge profondeur avec date FR affinée derrière la capuche** (masquage `DST_OUT` sans couture, détection automatique du nombre de pages, repli intelligent HyperOS et mise en cache 1×/min) et 24 visuels MCU + vectoriels nettoyés.
   2. **Flammes Violettes** *(Phantom Violet)* : Aubergine obsidienne `#0C0512`, verre dépoli `#1E0B2B`, violet électrique `#A855F7` / `#9C27FF`, lueur magenta néon `#E040FB` / `#F062FF`, halos ambiants et braises néon.
   - Envie d'un 3e thème ? Voir [`THEMES.md`](THEMES.md).
 - **Fond d'écran, Parallaxe 3D & Cadrage en temps réel (Accueil)** :
@@ -40,7 +40,7 @@
 
 ![Plan 3 pages recommandé](docs/doom_layout_guide.jpg)
 
-1. **Installer l'APK** : Télécharge et installe [`releases/jkOS-v2.2.0.apk`](releases/jkOS-v2.2.0.apk).
+1. **Installer l'APK** : Télécharge et installe [`releases/jkOS-v2.2.1.apk`](releases/jkOS-v2.2.1.apk).
 2. **Choisir ton thème & cadrage** : Ouvre **jkOS → Accueil**, sélectionne **Dr. Doom — Emerald** ou **Flammes Violettes**, ajuste le cadrage si besoin, puis appuie sur **Appliquer le fond d'écran**.
 3. **Épingler tes icônes** : Va dans **Icônes** (tes apps installées apparaissent automatiquement) → épingle 1 par 1 ou utilise **Épingler ce dossier / Tout épingler** et glisse-les dans tes dossiers.
 4. **Ajouter tes widgets** : Pince l'écran d'accueil → **Widgets** → **jkOS** et place Horloge, Météo, Photo et Batterie.
