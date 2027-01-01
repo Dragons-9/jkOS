@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original Phantom Violet / Flammes Violettes pure-AMOLED wallpaper (zero copyrighted art). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="360dp"
+    android:height="800dp"
+    android:viewportWidth="360"
+    android:viewportHeight="800">
+    <!-- Deep obsidian plum-black AMOLED canvas -->
+    <path android:fillColor="#0C0512" android:pathData="M0,0 H360 V800 H0 Z" />
+    <!-- Layered electric violet & magenta stylized flame silhouettes -->
+    <path android:fillColor="#1A0828" android:pathData="M0,800 L0,430 C52,370 90,460 140,340 C172,265 205,210 230,150 C252,240 296,290 360,390 L360,800 Z" />
+    <path android:fillColor="#2A113B" android:pathData="M0,800 L0,520 C68,450 112,380 175,260 C205,320 245,390 295,455 C325,495 345,515 360,535 L360,800 Z" />
+    <path android:fillColor="#481668" android:pathData="M48,800 C78,650 118,520 180,350 C242,520 282,650 312,800 Z" />
+    <path android:fillColor="#7B20B8" android:pathData="M96,800 C122,680 148,575 180,440 C212,575 238,680 264,800 Z" />
+    <!-- Neon magenta-violet energy core -->
+    <path android:fillColor="#A855F7" android:pathData="M132,800 C150,705 164,625 180,520 C196,625 210,705 228,800 Z" />
+    <path android:fillColor="#E040FB" android:pathData="M156,800 C166,735 173,675 180,600 C187,675 194,735 204,800 Z" />
+    <!-- Subtle violet arcane framing rings -->
+    <path android:strokeColor="#4DA855F7" android:strokeWidth="1.8" android:fillColor="#00000000"
+        android:pathData="M180,220 A130,130 0 1,1 179.9,220 Z" />
+    <path android:strokeColor="#66E040FB" android:strokeWidth="1.4" android:fillColor="#00000000"
+        android:pathData="M36,72 H82 M36,72 V118 M324,72 H278 M324,72 V118 M36,728 H82 M36,728 V682 M324,728 H278 M324,728 V682" />
+</vector>

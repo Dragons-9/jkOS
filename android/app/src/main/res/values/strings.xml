@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">jkOS</string>
+    <string name="brand_header_title">jkOS</string>
+    <string name="brand_header_badge">v1.0 • Multi-Thème</string>
+
+    <!-- Bottom Floating Nav Tabs -->
+    <string name="nav_home">Accueil</string>
+    <string name="nav_icons">Icônes</string>
+    <string name="nav_widgets">Widgets</string>
+    <string name="nav_guide">Guide</string>
+
+    <!-- Tab 1: Accueil (Theme Selector + Hero Wallpaper + 3 Steps) -->
+    <string name="wallpaper_service_label">jkOS — Fond Animé AMOLED</string>
+    <string name="wallpaper_description">Fond d\'écran animé jkOS optimisé AMOLED avec thèmes intégrés, parallaxe et effets légers.</string>
+    <string name="home_theme_selector_title">THÈME ACTIF</string>
+    <string name="theme_doom_name">Dr. Doom — Emerald</string>
+    <string name="theme_doom_sub">Émeraude &amp; Runes</string>
+    <string name="theme_violet_name">Flammes Violettes</string>
+    <string name="theme_violet_sub">Phantom Violet</string>
+    <string name="theme_switched_toast">Thème activé : %1$s</string>
+
+    <string name="home_hero_kicker">THÈME ACTIF • 4K AMOLED</string>
+    <string name="home_hero_title">Dr. Doom — Emerald</string>
+    <string name="btn_apply_live_wallpaper">Appliquer le fond d\'écran</string>
+    <string name="btn_apply_static_wallpaper">Statique</string>
+    <string name="toggle_animation_label">Effets vivants (particules &amp; géométrie)</string>
+    <string name="intensity_eco">Éco</string>
+    <string name="intensity_normal">Normal</string>
+    <string name="wallpaper_static_success">Fond d\'écran jkOS appliqué en mode statique.</string>
+    <string name="wallpaper_static_error">Impossible d\'appliquer le fond statique.</string>
+    <string name="wallpaper_live_fallback">Ouverture du sélecteur de fonds animés…</string>
+
+    <string name="home_steps_title">PRÊT EN 3 ÉTAPES</string>
+    <string name="home_step1_title">Fond d\'écran &amp; Thème</string>
+    <string name="home_step1_desc">Choisis ton thème et applique-le sur l\'accueil</string>
+    <string name="home_step2_title">Tes Icônes</string>
+    <string name="home_step2_desc">Détection auto de tes apps installées + dossiers</string>
+    <string name="home_step3_title">Widgets</string>
+    <string name="home_step3_desc">Horloge, Météo auto, Photos &amp; Batterie</string>
+
+    <!-- Tab 2: Icônes (Installed Auto-Detection + Search + Folders) -->
+    <string name="icons_search_hint">Rechercher une app (WhatsApp, Jeux…)</string>
+    <string name="icons_mode_installed">Installées (%1$d)</string>
+    <string name="icons_mode_all">Toutes (%1$d)</string>
+    <string name="icons_empty_installed">Aucune application détectée dans ce filtre sur cet appareil.</string>
+    <string name="icons_empty_search">Aucune icône ne correspond à cette recherche.</string>
+    <string name="btn_show_all_icons">Voir toutes les icônes</string>
+    <string name="icons_hyperos_tip">Astuce HyperOS : si une icône n\'apparaît pas, active « Raccourcis sur l\'écran d\'accueil » dans Paramètres → Applications → jkOS → Autres autorisations.</string>
+    <string name="btn_pin_icon">+ Épingler</string>
+    <string name="icon_status_installed">Prête</string>
+    <string name="icon_status_missing">Associer</string>
+    <string name="icon_filter_all">Tous (%1$d)</string>
+    <string name="icon_pick_app_title">Associer une app à « %1$s »</string>
+    <string name="icon_pick_app_cancel">Annuler</string>
+    <string name="icon_pin_requested">%1$s envoyée ! Valide sur ton lanceur puis glisse-la dans ton dossier.</string>
+    <string name="icon_not_installed">%1$s n\'est pas installée sur cet appareil.</string>
+    <string name="icon_launcher_unsupported">Ton lanceur actuel ne prend pas en charge l\'épinglage direct.</string>
+
+    <!-- Tab 3: Widgets -->
+    <string name="widgets_pinch_banner">Pince ton écran d\'accueil → Widgets → jkOS</string>
+    <string name="widget_card_clock_title">Horloge jkOS</string>
+    <string name="widget_card_clock_desc">Formats 4×2 et 2×2 • Heure angulaire + date FR • 0% batterie</string>
+    <string name="widget_card_weather_title">Météo jkOS</string>
+    <string name="widget_card_weather_desc">Open-Meteo gratuit • Actualisation auto au réveil + 1 tap</string>
+    <string name="weather_city_hint">Ville (ex. Paris) ou lat, lon</string>
+    <string name="btn_save_city">OK</string>
+    <string name="weather_searching">Recherche Open-Meteo…</string>
+    <string name="weather_saved_format">Ville enregistrée : %1$s (%2$.2f, %3$.2f)</string>
+    <string name="weather_not_found">Ville introuvable : « %1$s ».</string>
+    <string name="weather_network_error">Erreur réseau. Vérifie ta connexion ou saisis lat, lon.</string>
+    <string name="weather_current_city_format">Ville active : %1$s (%2$.2f, %3$.2f)</string>
+
+    <string name="widget_card_photo_title">Cadre Photo jkOS</string>
+    <string name="widget_card_photo_desc">Formats 2×2 et 4×2 • Touche le cadre pour changer d\'image</string>
+    <string name="btn_pick_photos">Choisir mes photos</string>
+    <string name="btn_clear_photos">Effacer</string>
+    <string name="btn_cycle_photo_now">Suivante</string>
+    <string name="toggle_builtin_visuals">Inclure les 4 visuels intégrés</string>
+    <string name="photos_summary_format">%1$d photo(s) perso • %2$d visuel(s) intégrés</string>
+    <string name="photos_added_toast">%1$d photo(s) ajoutée(s) aux widgets.</string>
+    <string name="photos_cleared_toast">Photos personnalisées effacées.</string>
+
+    <string name="widget_card_battery_title">Réacteur Batterie</string>
+    <string name="widget_card_battery_desc">Format 2×2 / 2×1 • Jauge réactive, ultra-légère</string>
+    <string name="widget_card_gemini_title">Gemini &amp; Quotas (Optionnel)</string>
+    <string name="widget_card_gemini_desc">Format 2×1 • Ouvre Gemini / AI Studio + compteur manuel (+1 / ↺)</string>
+
+    <!-- Tab 4: Guide -->
+    <string name="guide_blueprint_title">PLAN 3 PAGES • LAYOUT RECOMMANDÉ</string>
+    <string name="guide_blueprint_hint">Touche le schéma pour l\'afficher en grand</string>
+    <string name="guide_step1_title">1. Choisis ton thème &amp; fond d\'écran</string>
+    <string name="guide_step1_body">Dans Accueil, choisis « Dr. Doom — Emerald » ou « Flammes Violettes » puis appuie sur « Appliquer le fond d\'écran ».</string>
+    <string name="guide_step2_title">2. Épingle tes apps installées</string>
+    <string name="guide_step2_body">Dans Icônes, jkOS détecte automatiquement les apps présentes sur ton téléphone. Appuie sur « + Épingler » et glisse-les dans tes dossiers.</string>
+    <string name="guide_step3_title">3. Place tes widgets jkOS</string>
+    <string name="guide_step3_body">Pince l\'écran d\'accueil → Widgets → jkOS et pose Horloge, Météo, Photo et Batterie sans changer de lanceur.</string>
+    <string name="guide_hyperos_section">DÉPANNAGE HYPEROS / ANDROID (2 RÉGLAGES)</string>
+    <string name="guide_trouble1_title">Raccourcis écran d\'accueil</string>
+    <string name="guide_trouble1_body">Si une icône épinglée n\'apparaît pas : Paramètres → Applications → jkOS → Autres autorisations → active « Raccourcis sur l\'écran d\'accueil ».</string>
+    <string name="guide_trouble2_title">Économiseur de batterie</string>
+    <string name="guide_trouble2_body">Pour une météo toujours à jour : Paramètres → Applications → jkOS → Économiseur de batterie → « Pas de restriction ».</string>
+    <string name="guide_dialog_close">Fermer</string>
+
+    <!-- Widget Labels (Launcher Widget Picker) -->
+    <string name="widget_clock_4x2_label">Horloge jkOS (4×2)</string>
+    <string name="widget_clock_2x2_label">Horloge jkOS Compacte (2×2)</string>
+    <string name="widget_weather_label">Météo jkOS (4×2)</string>
+    <string name="widget_photo_2x2_label">Cadre jkOS (2×2)</string>
+    <string name="widget_photo_4x2_label">Cadre jkOS Large (4×2)</string>
+    <string name="widget_battery_label">Batterie jkOS (2×2)</string>
+    <string name="widget_gemini_label">Raccourci Gemini &amp; Quotas (2×1)</string>
+
+    <!-- Widget Static UI -->
+    <string name="widget_doom_brand">jkOS • AMOLED</string>
+    <string name="widget_weather_loading">Touche pour actualiser</string>
+    <string name="widget_battery_title">RÉACTEUR</string>
+    <string name="widget_gemini_title">GEMINI</string>
+    <string name="widget_gemini_subtitle">Quotas &amp; AI Studio</string>
+</resources>

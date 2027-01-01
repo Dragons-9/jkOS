@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AMOLED Obsidian Deep Canvas -->
+    <color name="doom_bg_amoled">#050806</color>
+    <color name="doom_bg_elevated">#0A120E</color>
+
+    <!-- Brushed Dark Armor Metal & Liquid Glass Surfaces -->
+    <color name="doom_metal_surface">#121C17</color>
+    <color name="doom_metal_card">#1A2620</color>
+    <color name="doom_metal_card_hi">#24342C</color>
+    <color name="doom_metal_stroke">#3A4D43</color>
+    <color name="doom_metal_silver">#C2D4C9</color>
+
+    <!-- Liquid Glass Translucent Layers -->
+    <color name="doom_glass_fill">#B80C1711</color>
+    <color name="doom_glass_fill_deep">#D908110C</color>
+    <color name="doom_glass_tile">#A80F1B14</color>
+    <color name="doom_glass_rim">#5500E676</color>
+    <color name="doom_glass_rim_soft">#3300E676</color>
+    <color name="doom_glass_sheen">#24FFFFFF</color>
+
+    <!-- BOLD Emerald Green Primary -->
+    <color name="doom_emerald_primary">#00C853</color>
+    <color name="doom_emerald_vivid">#00E676</color>
+    <color name="doom_emerald_bright">#10E068</color>
+    <color name="doom_emerald_deep">#00A846</color>
+    <color name="doom_emerald_dark_tint">#103520</color>
+    <color name="doom_emerald_glow_30">#4D00E676</color>
+    <color name="doom_emerald_glow_15">#2600E676</color>
+
+    <!-- High-Contrast Silver-White Typography -->
+    <color name="doom_text_primary">#F2FBF5</color>
+    <color name="doom_text_secondary">#9EC2AD</color>
+    <color name="doom_text_muted">#688576</color>
+    <color name="doom_on_emerald">#03140A</color>
+
+    <!-- Status Accents -->
+    <color name="doom_warning">#FFAB00</color>
+    <color name="doom_danger">#FF5252</color>
+</resources>

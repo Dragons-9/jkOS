@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Frosted translucent dark-emerald glass body -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="135"
+                android:startColor="#C414251C"
+                android:centerColor="#B80C1711"
+                android:endColor="#CC08100C" />
+            <corners android:radius="26dp" />
+            <stroke
+                android:width="1.2dp"
+                android:color="@color/doom_glass_rim" />
+        </shape>
+    </item>
+    <!-- Top specular glass reflection highlight -->
+    <item
+        android:top="1.2dp"
+        android:left="1.2dp"
+        android:right="1.2dp"
+        android:bottom="1.2dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#26FFFFFF"
+                android:centerColor="#0600E676"
+                android:centerY="0.22"
+                android:endColor="#00000000" />
+            <corners android:radius="24.8dp" />
+        </shape>
+    </item>
+</layer-list>

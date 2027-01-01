@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_clock_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_doom_widget_frame"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:letterSpacing="0.18"
+        android:text="DOOM OS"
+        android:textColor="@color/doom_emerald_primary"
+        android:textSize="9sp"
+        android:textStyle="bold" />
+
+    <TextClock
+        android:id="@+id/widget_clock_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:fontFamily="sans-serif-condensed"
+        android:format12Hour="hh:mm"
+        android:format24Hour="HH:mm"
+        android:letterSpacing="0.04"
+        android:textColor="@color/doom_text_primary"
+        android:textSize="34sp"
+        android:textStyle="bold" />
+
+    <TextClock
+        android:id="@+id/widget_clock_date"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:format12Hour="EEE d MMM"
+        android:format24Hour="EEE d MMM"
+        android:letterSpacing="0.06"
+        android:textAllCaps="true"
+        android:textColor="@color/doom_emerald_vivid"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+</LinearLayout>

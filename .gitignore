@@ -1,0 +1,17 @@
+# Build outputs
+android/.gradle/
+android/build/
+android/app/build/
+
+# Signing secrets & local machine config (NEVER commit!)
+*.jks
+*.keystore
+keystore.properties
+android/keystore.properties
+local.properties
+android/local.properties
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store

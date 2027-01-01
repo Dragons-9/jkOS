@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.JkOS" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/doom_emerald_vivid</item>
+        <item name="colorOnPrimary">@color/doom_on_emerald</item>
+        <item name="colorSecondary">@color/doom_emerald_primary</item>
+        <item name="colorOnSecondary">@color/doom_on_emerald</item>
+        <item name="colorSurface">@color/doom_metal_surface</item>
+        <item name="colorOnSurface">@color/doom_text_primary</item>
+        <item name="android:windowBackground">@color/doom_bg_amoled</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/doom_bg_amoled</item>
+        <item name="android:windowTranslucentStatus">false</item>
+    </style>
+
+    <style name="Theme.JkOS.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/doom_bg_elevated</item>
+        <item name="colorPrimary">@color/doom_emerald_vivid</item>
+        <item name="colorOnSurface">@color/doom_text_primary</item>
+    </style>
+</resources>
