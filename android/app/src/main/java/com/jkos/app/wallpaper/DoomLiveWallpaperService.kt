@@ -74,7 +74,6 @@ class DoomLiveWallpaperService : WallpaperService() {
             strokeCap = Paint.Cap.ROUND
         }
         private val arcRect = RectF()
-        private val hexPath = Path()
 
         private val drawRunnable = object : Runnable {
             override fun run() {
@@ -330,17 +329,6 @@ class DoomLiveWallpaperService : WallpaperService() {
                 canvas.drawArc(arcRect, -sweepOffset * 0.85f, 70f, false, strokePaint)
                 canvas.drawArc(arcRect, -sweepOffset * 0.85f + 180f, 70f, false, strokePaint)
             }
-        }
-
-        private fun buildHexPath(cx: Float, cy: Float, radius: Float) {
-            hexPath.reset()
-            for (i in 0 until 6) {
-                val angle = Math.toRadians((60 * i - 90).toDouble())
-                val px = cx + (radius * cos(angle)).toFloat()
-                val py = cy + (radius * sin(angle)).toFloat()
-                if (i == 0) hexPath.moveTo(px, py) else hexPath.lineTo(px, py)
-            }
-            hexPath.close()
         }
 
         private fun updateAndDrawParticles(

@@ -217,6 +217,9 @@ class MainActivity : AppCompatActivity() {
 
         updateIntensityPills(DoomPrefs.getAnimationIntensity(this))
         updateInstalledModePills()
+        if (::iconAdapter.isInitialized) {
+            iconAdapter.setActiveTheme(theme)
+        }
 
         // Reload Hero wallpaper preview asynchronously for the active theme
         uiScope.launch {
@@ -233,11 +236,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (showToast) {
-            Toast.makeText(
-                this,
-                getString(R.string.theme_switched_toast, theme.displayName),
-                Toast.LENGTH_SHORT
-            ).show()
+            val toastMsg = if (theme.id == ThemeEngine.THEME_PHANTOM_VIOLET) {
+                getString(R.string.theme_switched_violet_hint)
+            } else {
+                getString(R.string.theme_switched_emerald_hint)
+            }
+            Toast.makeText(this, toastMsg, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -471,7 +475,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupIconsTab() {
         val iconsTab = binding.tabIcons
-        iconAdapter = IconGalleryAdapter(emptyList()) { entry ->
+        iconAdapter = IconGalleryAdapter(emptyList(), activeTheme) { entry ->
             handlePinIcon(entry)
         }
         iconsTab.recyclerIcons.layoutManager = GridLayoutManager(this, 3)

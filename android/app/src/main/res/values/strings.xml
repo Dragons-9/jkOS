@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">jkOS</string>
     <string name="brand_header_title">jkOS</string>
-    <string name="brand_header_badge">v1.0 • Multi-Thème</string>
+    <string name="brand_header_badge">v1.1 • Multi-Thème</string>
 
     <!-- Bottom Floating Nav Tabs -->
     <string name="nav_home">Accueil</string>
@@ -19,6 +19,8 @@
     <string name="theme_violet_name">Flammes Violettes</string>
     <string name="theme_violet_sub">Phantom Violet</string>
     <string name="theme_switched_toast">Thème activé : %1$s</string>
+    <string name="theme_switched_violet_hint">Icônes et widgets basculés sur Flammes Violettes (ré-épingle les raccourcis pour les mettre en violet)</string>
+    <string name="theme_switched_emerald_hint">Icônes et widgets basculés sur Dr. Doom — Emerald (ré-épingle les raccourcis si besoin)</string>
 
     <string name="home_hero_kicker">THÈME ACTIF • 4K AMOLED</string>
     <string name="home_hero_title">Dr. Doom — Emerald</string>

@@ -2,17 +2,16 @@ package com.jkos.app.icons
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import androidx.annotation.DrawableRes
-import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import com.jkos.app.theme.IconTinter
+import com.jkos.app.theme.ThemeEngine
 
 /**
- * 1-tap shortcut pinning onto the stock Xiaomi HyperOS launcher using ShortcutManagerCompat.
- * Preserves native HyperOS gestures and user folders ("petits dossiers") without any replacement launcher.
+ * 1-tap shortcut pinning onto the stock Xiaomi HyperOS / Android launcher via ShortcutManagerCompat.
+ * Renders themed bitmaps via [IconTinter] so pinned home-screen icons match the active theme
+ * (e.g., electric violet / neon magenta when `phantom_violet` is active).
  */
 object ShortcutPinner {
 
@@ -46,8 +45,17 @@ object ShortcutPinner {
         }
 
         return try {
-            val bitmap = renderIconBitmap(context, entry.drawableRes, 192)
-            val shortcut = ShortcutInfoCompat.Builder(context, "doom_icon_${entry.id}")
+            val activeTheme = ThemeEngine.getActiveTheme(context)
+            val bitmap = IconTinter.getThemedIconBitmap(
+                context = context,
+                drawableRes = entry.drawableRes,
+                theme = activeTheme,
+                sizePx = 192
+            )
+            val shortcut = ShortcutInfoCompat.Builder(
+                context,
+                "jkos_icon_${entry.id}_${activeTheme.id}"
+            )
                 .setShortLabel(entry.displayName)
                 .setLongLabel(entry.displayName)
                 .setIcon(IconCompat.createWithBitmap(bitmap))
@@ -63,15 +71,5 @@ object ShortcutPinner {
         } catch (_: Exception) {
             PinResult.Error("Impossible d'épingler ce raccourci.")
         }
-    }
-
-    fun renderIconBitmap(context: Context, @DrawableRes drawableRes: Int, sizePx: Int): Bitmap {
-        val drawable = ContextCompat.getDrawable(context, drawableRes)
-            ?: return Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, sizePx, sizePx)
-        drawable.draw(canvas)
-        return bitmap
     }
 }

@@ -7,6 +7,9 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.jkos.app.R
 import com.jkos.app.databinding.ItemDoomIconBinding
+import com.jkos.app.theme.IconTinter
+import com.jkos.app.theme.ThemeEngine
+import com.jkos.app.theme.ThemePack
 import com.jkos.app.ui.UiMotion
 
 data class IconUiItem(
@@ -16,6 +19,7 @@ data class IconUiItem(
 
 class IconGalleryAdapter(
     private var items: List<IconUiItem>,
+    private var activeTheme: ThemePack = ThemeEngine.defaultTheme,
     private val onPinClick: (DoomIconEntry) -> Unit
 ) : RecyclerView.Adapter<IconGalleryAdapter.IconViewHolder>() {
 
@@ -37,23 +41,45 @@ class IconGalleryAdapter(
         val ctx = holder.binding.root.context
         val isInstalled = item.installedPackage != null
 
-        holder.binding.imgDoomIcon.setImageResource(item.entry.drawableRes)
+        if (activeTheme.id == ThemeEngine.THEME_DOOM_EMERALD) {
+            holder.binding.imgDoomIcon.setImageResource(item.entry.drawableRes)
+        } else {
+            val themedBitmap = IconTinter.getThemedIconBitmap(
+                context = ctx,
+                drawableRes = item.entry.drawableRes,
+                theme = activeTheme,
+                sizePx = 144
+            )
+            holder.binding.imgDoomIcon.setImageBitmap(themedBitmap)
+        }
+
+        val accentVivid = ThemeEngine.parseColorSafe(
+            activeTheme.accentVividHex,
+            ContextCompat.getColor(ctx, R.color.doom_emerald_vivid)
+        )
+        val onAccent = ThemeEngine.parseColorSafe(
+            activeTheme.onAccentHex,
+            ContextCompat.getColor(ctx, R.color.doom_on_emerald)
+        )
+
         holder.binding.txtIconName.text = item.entry.displayName
         holder.binding.dotInstalled.visibility = if (isInstalled) View.VISIBLE else View.INVISIBLE
+        holder.binding.dotInstalled.setBackgroundResource(
+            if (activeTheme.id == ThemeEngine.THEME_DOOM_EMERALD) {
+                R.drawable.bg_liquid_step_badge
+            } else {
+                R.drawable.bg_violet_cta
+            }
+        )
         holder.binding.btnPinShortcut.text = if (isInstalled) {
             ctx.getString(R.string.btn_pin_icon)
         } else {
             ctx.getString(R.string.icon_status_missing)
         }
         holder.binding.btnPinShortcut.setBackgroundResource(
-            if (isInstalled) R.drawable.bg_liquid_cta else R.drawable.bg_liquid_pill_outline
+            if (isInstalled) activeTheme.ctaBgRes else activeTheme.pillOutlineRes
         )
-        holder.binding.btnPinShortcut.setTextColor(
-            ContextCompat.getColor(
-                ctx,
-                if (isInstalled) R.color.doom_on_emerald else R.color.doom_emerald_vivid
-            )
-        )
+        holder.binding.btnPinShortcut.setTextColor(if (isInstalled) onAccent else accentVivid)
 
         val clickAction = View.OnClickListener { onPinClick(item.entry) }
         holder.binding.btnPinShortcut.setOnClickListener(clickAction)
@@ -65,5 +91,12 @@ class IconGalleryAdapter(
     fun submitList(newItems: List<IconUiItem>) {
         items = newItems
         notifyDataSetChanged()
+    }
+
+    fun setActiveTheme(theme: ThemePack) {
+        if (activeTheme.id != theme.id) {
+            activeTheme = theme
+            notifyDataSetChanged()
+        }
     }
 }
