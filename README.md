@@ -34,7 +34,7 @@
 
 ## Guide d'installation rapide (5 étapes, < 10 min)
 
-![Plan 3 pages recommandé](docs/doom_layout_guide.jpg)
+![Plan 3 pages recommandé]
 
 1. **Installer l'APK** : Télécharge et installe [`releases/jkOS-v1.0.0.apk`](releases/jkOS-v1.0.0.apk).
 2. **Choisir ton thème** : Ouvre **jkOS → Accueil**, sélectionne **Dr. Doom — Emerald** ou **Flammes Violettes**, puis appuie sur **Appliquer le fond d'écran**.
