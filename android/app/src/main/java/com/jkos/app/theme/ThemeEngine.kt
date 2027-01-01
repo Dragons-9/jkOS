@@ -6,12 +6,11 @@ import com.jkos.app.R
 import com.jkos.app.data.DoomPrefs
 import com.jkos.app.widget.BatteryWidgetProvider
 import com.jkos.app.widget.ClockWidgetProvider
-import com.jkos.app.widget.GeminiShortcutWidgetProvider
 import com.jkos.app.widget.PhotoWidgetProvider
 import com.jkos.app.widget.WeatherWidgetProvider
 
 /**
- * Extensible multi-theme registry for jkOS.
+ * Extensible multi-theme registry for jkOS v2.0.0.
  * Ships with 2 built-in themes:
  * - [THEME_DOOM_EMERALD]: Dr. Doom — Emerald (default: bold emerald `#00C853`/`#10E068` on `#050806`)
  * - [THEME_PHANTOM_VIOLET]: Flammes Violettes / Phantom Violet (`#0C0512`, `#1E0B2B`/`#2A113B`,
@@ -25,10 +24,10 @@ object ThemeEngine {
     val doomEmerald = ThemePack(
         id = THEME_DOOM_EMERALD,
         displayName = "Dr. Doom — Emerald",
-        subtitle = "Émeraude & Runes",
-        heroKicker = "THÈME ACTIF • 4K AMOLED",
+        subtitle = "Émeraude & AMOLED",
+        heroKicker = "THÈME ACTIF • AMOLED",
         heroTitle = "Dr. Doom — Emerald",
-        widgetBrandTag = "DOOM OS • LATVÉRIE",
+        widgetBrandTag = "jkOS • AMOLED",
         bgColorHex = "#050806",
         glassFillHex = "#0C1711",
         accentPrimaryHex = "#00C853",
@@ -39,13 +38,13 @@ object ThemeEngine {
         orb1Rgb = Triple(0, 230, 118),
         orb2Rgb = Triple(16, 224, 104),
         orb3Rgb = Triple(0, 200, 83),
-        wallpaperDrawableRes = R.drawable.doom_wallpaper_main,
-        wallpaperFocusBias = 0.44f,
+        wallpaperDrawableRes = R.drawable.doom_user_custom,
+        wallpaperFocusBias = 0.50f,
         ctaBgRes = R.drawable.bg_liquid_cta,
         ctaAuraRes = R.drawable.bg_liquid_cta_aura,
         pillOutlineRes = R.drawable.bg_liquid_pill_outline,
         navIndicatorRes = R.drawable.bg_liquid_nav_indicator,
-        widgetFrameRes = R.drawable.bg_doom_widget_frame,
+        widgetFrameRes = R.drawable.bg_widget_liquid_glass,
         liveEffectStyle = LiveEffectStyle.LATVERIAN_RUNES_EMBERS
     )
 
@@ -72,7 +71,7 @@ object ThemeEngine {
         ctaAuraRes = R.drawable.bg_violet_cta_aura,
         pillOutlineRes = R.drawable.bg_violet_pill_outline,
         navIndicatorRes = R.drawable.bg_violet_nav_indicator,
-        widgetFrameRes = R.drawable.bg_violet_widget_frame,
+        widgetFrameRes = R.drawable.bg_widget_liquid_glass_violet,
         liveEffectStyle = LiveEffectStyle.PHANTOM_VIOLET_FLAMES
     )
 
@@ -93,6 +92,8 @@ object ThemeEngine {
         return resolved
     }
 
+    fun isVioletTheme(theme: ThemePack): Boolean = theme.id == THEME_PHANTOM_VIOLET
+
     fun parseColorSafe(hex: String, fallback: Int): Int =
         try {
             Color.parseColor(hex)
@@ -105,6 +106,5 @@ object ThemeEngine {
         WeatherWidgetProvider.refreshCachedDisplay(context)
         PhotoWidgetProvider.updateAllPhotoWidgets(context)
         BatteryWidgetProvider.updateAll(context)
-        GeminiShortcutWidgetProvider.updateAll(context)
     }
 }

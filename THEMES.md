@@ -2,12 +2,12 @@
 
 L'architecture multi-thème de **jkOS** est centralisée dans [`ThemePack.kt`](android/app/src/main/java/com/jkos/app/theme/ThemePack.kt) et [`ThemeEngine.kt`](android/app/src/main/java/com/jkos/app/theme/ThemeEngine.kt).
 
-## Thèmes intégrés (v1.0.0)
+## Thèmes intégrés (v2.0.0)
 
 | ID | Nom affiché | Palette AMOLED & Accents | Effets Live Wallpaper |
 | --- | --- | --- | --- |
-| `doom_emerald` *(défaut)* | **Dr. Doom — Emerald** | `#050806` • Émeraude `#00C853` / `#10E068` | Runes de Latvérie + braises émeraude |
-| `phantom_violet` | **Flammes Violettes** *(Phantom Violet)* | `#0C0512` • Verre `#1E0B2B` • Violet `#A855F7` / `#9C27FF` • Magenta `#E040FB` / `#F062FF` | Halos électriques violet-magenta + particules néon |
+| `doom_emerald` *(défaut)* | **Dr. Doom — Emerald** | `#050806` • Émeraude `#00C853` / `#10E068` | Cape animée `16×24`, horloge profondeur derrière la capuche, brume & étincelles émeraude |
+| `phantom_violet` | **Flammes Violettes** *(Phantom Violet)* | `#0C0512` • Verre `#1E0B2B` • Violet `#A855F7` / `#9C27FF` • Magenta `#E040FB` / `#F062FF` | Halos électriques violet-magenta + braises néon |
 
 ---
 
@@ -15,7 +15,7 @@ L'architecture multi-thème de **jkOS** est centralisée dans [`ThemePack.kt`](a
 
 1. **Ajouter les ressources graphiques** dans `android/app/src/main/res/` :
    - Un fond d'écran haute résolution (PNG/JPG dans `drawable-nodpi/` ou `VectorDrawable` dans `drawable/`), ex. `cyber_cyan_wallpaper.jpg`.
-   - Des drawables Liquid Glass assortis (`bg_cyan_cta.xml`, `bg_cyan_cta_aura.xml`, `bg_cyan_nav_indicator.xml`, `bg_cyan_pill_outline.xml`, `bg_cyan_widget_frame.xml`).
+   - Des drawables Liquid Glass assortis (`bg_cyan_cta.xml`, `bg_cyan_cta_aura.xml`, `bg_cyan_nav_indicator.xml`, `bg_cyan_pill_outline.xml`, `bg_widget_liquid_glass_cyan.xml`).
 2. **Déclarer un `ThemePack`** dans [`ThemeEngine.kt`](android/app/src/main/java/com/jkos/app/theme/ThemeEngine.kt) :
    ```kotlin
    val cyberCyan = ThemePack(
@@ -41,8 +41,8 @@ L'architecture multi-thème de **jkOS** est centralisée dans [`ThemePack.kt`](a
        ctaAuraRes = R.drawable.bg_cyan_cta_aura,
        pillOutlineRes = R.drawable.bg_cyan_pill_outline,
        navIndicatorRes = R.drawable.bg_cyan_nav_indicator,
-       widgetFrameRes = R.drawable.bg_cyan_widget_frame,
-       liveEffectStyle = LiveEffectStyle.PHANTOM_VIOLET_FLAMES // ou un nouveau LiveEffectStyle
+       widgetFrameRes = R.drawable.bg_widget_liquid_glass_cyan,
+       liveEffectStyle = LiveEffectStyle.PHANTOM_VIOLET_FLAMES
    )
    ```
 3. **L'enregistrer dans `ThemeEngine.themes`** :
@@ -53,4 +53,4 @@ L'architecture multi-thème de **jkOS** est centralisée dans [`ThemePack.kt`](a
    ```bash
    cd android && ./gradlew testDebugUnitTest assembleRelease
    ```
-   `LiquidBackdropView`, le Live Wallpaper (`DoomLiveWallpaperService`) et les 5 familles de widgets s'adaptent automatiquement au nouveau `ThemePack`.
+   `LiquidBackdropView`, le Live Wallpaper (`DoomLiveWallpaperService`), les icônes verre clair et les 4 familles de widgets s'adaptent automatiquement au nouveau `ThemePack`.

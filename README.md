@@ -1,48 +1,49 @@
-# jkOS — Multi-Theme AMOLED & Liquid Glass Suite for Android / HyperOS
+# jkOS v2.0.0 — Multi-Theme AMOLED & Liquid Glass Suite for Android / HyperOS
 
 **jkOS** est une application Android native (Kotlin, **100 % gratuite, sans pub**) conçue pour personnaliser ton écran d'accueil Android / Xiaomi HyperOS **sans remplacer le lanceur d'origine** (gestes natifs et dossiers préservés).
 
-> **EN:** *jkOS is a 100% free, multi-theme native Kotlin Android app bringing a Liquid Glass AMOLED interface, battery-safe live wallpaper, smart installed-app shortcut pinning, and 5 native widget families—while keeping your stock launcher and gestures intact.*
+> **EN:** *jkOS v2.0.0 is a 100% free, multi-theme native Kotlin Android app featuring a GPU AMOLED live wallpaper with Lock-Screen Depth Clock & flowing cape physics, true clear-glass icons with smart installed-app detection & batch pinning, 24 curated MCU + vector visuals with 1-tap Gallery export, and 4 sculpted Liquid Glass widget families—while keeping your stock launcher and gestures intact.*
 
 ---
 
 ## Téléchargement / Download
 
-- **APK Release signé (v1.0.0)** : [`releases/jkOS-v1.0.0.apk`](releases/jkOS-v1.0.0.apk)
+- **APK Release signé (v2.0.0)** : [`releases/jkOS-v2.0.0.apk`](releases/jkOS-v2.0.0.apk)
+- **Versions précédentes** : [`v1.2.0`](releases/jkOS-v1.2.0.apk) · [`v1.1.0`](releases/jkOS-v1.1.0.apk) · [`v1.0.0`](releases/jkOS-v1.0.0.apk)
 - **Compatibilité** : Android 8.0+ (`minSdk = 26`, `targetSdk = 35`), optimisé Xiaomi HyperOS (écrans AMOLED 20:9).
 
 ---
 
-## Fonctionnalités clés / Key Features
+## Nouveautés & Fonctionnalités clés (`v2.0.0`)
 
-- **Moteur Multi-Thème (1-tap)** — Change instantanément l'interface Liquid Glass, les aurores animées, le fond d'écran animé et les widgets :
-  1. **Dr. Doom — Emerald** *(défaut)* : Noir AMOLED `#050806`, vert émeraude `#00C853` / `#10E068`, runes de Latvérie & braises émeraude.
-  2. **Flammes Violettes** *(Phantom Violet)* : Aubergine obsidienne `#0C0512`, verre dépoli `#1E0B2B`, violet électrique `#A855F7` / `#9C27FF` et lueur magenta néon `#E040FB` / `#F062FF`.
+- **Moteur Multi-Thème (1-tap)** — Change instantanément l'interface Liquid Glass, les aurores animées, le fond d'écran animé, les icônes verre clair et tous les widgets :
+  1. **Dr. Doom — Emerald** *(défaut)* : Noir AMOLED `#050806`, vert émeraude `#00C853` / `#10E068`, cape animée `16×24` au vent, respiration subtile, lueur oculaire du casque d'Iron Man, **horloge profondeur derrière la capuche** (mise en cache 1×/min) et 24 visuels MCU + vectoriels nettoyés.
+  2. **Flammes Violettes** *(Phantom Violet)* : Aubergine obsidienne `#0C0512`, verre dépoli `#1E0B2B`, violet électrique `#A855F7` / `#9C27FF`, lueur magenta néon `#E040FB` / `#F062FF`, halos ambiants et braises néon.
   - Envie d'un 3e thème ? Voir [`THEMES.md`](THEMES.md).
-- **Détection intelligente des apps installées (Vie privée d'abord)** :
-  - L'onglet **Icônes** filtre par défaut sur **`Installées`** via `PackageManager` (`<queries>`, sans `QUERY_ALL_PACKAGES`) afin que chaque utilisateur ne voie que ses propres apps présentes sur l'appareil, avec un bouton 1-tap pour explorer **`Toutes`** (113 icônes organisées par dossiers : `Dock`, `Études & Pro`, `Jeux`, `Réseaux sociaux`, `Contenu`, `Google`, `Outils`, `Finance`, `Mi`, `Déplacement`, `Alimentation`…).
-- **5 familles de widgets natifs (7 tailles)** :
-  - **Horloge** (`4×2` & `2×2`, `TextClock` natif 0 % batterie)
-  - **Météo Open-Meteo gratuit** (`4×2`, sans clé API, actualisation auto au réveil 30 min en mode Normal / 60 min en mode Éco avec plancher 5 min + 1 tap avec cooldown 60 s)
-  - **Cadre Photo** (`2×2` & `4×2`, photos perso via Android Photo Picker sans permission stockage + 4 visuels intégrés)
-  - **Réacteur Batterie** (`2×2` / `2×1`, événementiel, zéro service permanent)
-  - **Raccourci Gemini & Quotas** (`2×1`, optionnel, compteur manuel local `+1 / ↺`)
-- **Sécurité durcie (Release signé)** :
+- **Fond d'écran & Cadrage en temps réel (Accueil)** :
+  - Sélecteur horizontal de fonds intégrés + **`Ma photo`** (Android Photo Picker, zéro permission stockage), aperçu portrait `20:9` en direct, **Position horizontale** (`0–100 %` + `Centrer 50 %`), **Zoom** (`100–135 %`), toggle **Parallaxe**, toggle **Horloge profondeur** + **Hauteur horloge** (`13–28 %`), rendu GPU `lockHardwareCanvas()` avec cadence batterie adaptative (`40 / 66 / 100 ms`).
+- **Icônes verre clair + Détection auto + Épinglage en lot (`Icônes`)** :
+  - Mode **`Fidèles (Auto)`** *(défaut)* qui transforme les vraies icônes d'apps en cartes verre clair translucide (`12,5 %` de marge transparente, logo blanc/argent opaque, liseré émeraude ou violet/magenta) + mode **`Classiques (Doom)`**.
+  - Filtre **`Installées`** actif par défaut via `<queries>` (sans `QUERY_ALL_PACKAGES`) + bascule 1-tap vers **`Toutes`** (113 icônes organisées par dossiers : `Dock`, `Études & Pro`, `Jeux`, `Réseaux sociaux`, `Contenu`, `Google`, `Outils`, `Finance`, `Mi`, `Déplacement`, `Alimentation`…).
+  - Barre **« Tout épingler »** (`Épingler ce dossier` / `Tout épingler`) avec panneau de progression (`Suivante →`, `Passer`, `Arrêter`) — **100 % réversible**, les apps d'origine restent intactes.
+- **4 familles de widgets natifs Liquid Glass (6 tailles, adaptatifs au thème)** :
+  - **Horloge Liquid Glass** (`4×2` & `2×2` redimensionnables, supersampling `2×`, contour extérieur pur sans trait interne)
+  - **Météo Open-Meteo gratuit** (`3×1` compacte et redimensionnable en mode étendu, sans clé API, actualisation auto au réveil + 1 tap avec cooldown 60 s)
+  - **Photo** (`2×2` & `4×2` sans bordure coins arrondis `24dp`, **gestion indépendante par widget** + mode **`Image fixe`**, 24 visuels MCU & vectoriels + photos perso) + **Export Galerie 1-tap** vers `Pictures/jkOS/` (zéro permission supplémentaire)
+  - **Batterie Rune** (`1×1` rune seule sans `%`, `2×1`, `2×2`, redimensionnable dès `48dp`, supersampling `2×`, événementiel)
+- **Sécurité durcie (Release signé RSA-4096)** :
   - `android:debuggable="false"`, `android:allowBackup="false"`, `android:usesCleartextTraffic="false"` + `network_security_config.xml`, R8 + `shrinkResources`, actions widgets isolées dans un `WidgetActionReceiver` non exporté (`android:exported="false"`), réponses HTTP Open-Meteo plafonnées à 256 Ko sans redirection, import photos validé MIME + EXIF/GPS supprimés, uniquement 3 permissions normales (`INTERNET`, `ACCESS_NETWORK_STATE`, `SET_WALLPAPER`).
 
 ---
 
-## Guide d'installation rapide (5 étapes, < 10 min)
+## Guide d'installation rapide (4 étapes)
 
 ![Plan 3 pages recommandé]
 
-1. **Installer l'APK** : Télécharge et installe [`releases/jkOS-v1.0.0.apk`](releases/jkOS-v1.0.0.apk).
-2. **Choisir ton thème** : Ouvre **jkOS → Accueil**, sélectionne **Dr. Doom — Emerald** ou **Flammes Violettes**, puis appuie sur **Appliquer le fond d'écran**.
-3. **Épingler tes icônes** : Va dans **Icônes** (tes apps installées apparaissent automatiquement) → appuie sur **+ Épingler** et glisse-les dans tes dossiers.
+1. **Installer l'APK** : Télécharge et installe [`releases/jkOS-v2.0.0.apk`](releases/jkOS-v2.0.0.apk).
+2. **Choisir ton thème & cadrage** : Ouvre **jkOS → Accueil**, sélectionne **Dr. Doom — Emerald** ou **Flammes Violettes**, ajuste le cadrage si besoin, puis appuie sur **Appliquer le fond d'écran**.
+3. **Épingler tes icônes** : Va dans **Icônes** (tes apps installées apparaissent automatiquement) → épingle 1 par 1 ou utilise **Épingler ce dossier / Tout épingler** et glisse-les dans tes dossiers.
 4. **Ajouter tes widgets** : Pince l'écran d'accueil → **Widgets** → **jkOS** et place Horloge, Météo, Photo et Batterie.
-5. **Astuces HyperOS (optionnel)** :
-   - Si une icône épinglée n'apparaît pas : *Paramètres → Applications → jkOS → Autres autorisations → Raccourcis sur l'écran d'accueil*.
-   - Pour une météo toujours à jour : *Paramètres → Applications → jkOS → Économiseur de batterie → Pas de restriction*.
 
 ---
 
@@ -57,4 +58,4 @@ cd android
 
 ## Crédits visuels / Artwork Credits
 
-Voir [`assets/SOURCES.md`](assets/SOURCES.md) pour les crédits des visuels non-IA utilisés dans le thème optionnel `doom_emerald`. Le thème `phantom_violet` est 100 % vectoriel original.
+Voir [`assets/SOURCES.md`](assets/SOURCES.md) pour la *Visual Cleanliness Rule* et les crédits des 24 visuels non-IA + masque de profondeur utilisés dans le thème `doom_emerald`. Le thème `phantom_violet` est 100 % vectoriel original.

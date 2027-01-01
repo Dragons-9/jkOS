@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="6dp"
-    android:background="@drawable/bg_liquid_icon_tile"
+    android:background="@drawable/bg_liquid_icon_preview_tile"
     android:gravity="center_horizontal"
     android:orientation="vertical"
     android:paddingStart="8dp"

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Airy translucent Liquid Glass widget surface: very soft dark-emerald tint + hairline specular edge -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="135"
+                android:startColor="#2608100C"
+                android:centerColor="#2B09130E"
+                android:endColor="#300B1610" />
+            <corners android:radius="26dp" />
+            <stroke
+                android:width="0.75dp"
+                android:color="#36FFFFFF" />
+        </shape>
+    </item>
+    <item
+        android:top="0.75dp"
+        android:bottom="0.75dp"
+        android:left="0.75dp"
+        android:right="0.75dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#14FFFFFF"
+                android:centerColor="#00FFFFFF"
+                android:endColor="#0A00E676" />
+            <corners android:radius="25.25dp" />
+        </shape>
+    </item>
+</layer-list>

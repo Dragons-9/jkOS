@@ -1,54 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Glowing Arcane Rune Battery Widget (2x1 / 2x2, 2x supersampled Liquid Glass pill) -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_battery_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_doom_widget_frame"
-    android:gravity="center_vertical"
-    android:orientation="vertical"
-    android:padding="14dp">
+    android:background="@android:color/transparent"
+    android:padding="0dp">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:letterSpacing="0.14"
-        android:text="@string/widget_battery_title"
-        android:textColor="@color/doom_emerald_primary"
-        android:textSize="9sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/widget_battery_percent"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:fontFamily="sans-serif-condensed"
-        android:text="100%"
-        android:textColor="@color/doom_text_primary"
-        android:textSize="32sp"
-        android:textStyle="bold" />
-
-    <ProgressBar
-        android:id="@+id/widget_battery_progress"
-        style="?android:attr/progressBarStyleHorizontal"
+    <ImageView
+        android:id="@+id/widget_battery_image"
         android:layout_width="match_parent"
-        android:layout_height="10dp"
-        android:layout_marginTop="6dp"
-        android:max="100"
-        android:progress="100"
-        android:progressDrawable="@drawable/progress_doom_reactor" />
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_card_battery_title"
+        android:scaleType="fitCenter" />
 
-    <TextView
-        android:id="@+id/widget_battery_status"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:ellipsize="end"
-        android:letterSpacing="0.06"
-        android:maxLines="1"
-        android:text="ARMURE STABLE"
-        android:textColor="@color/doom_emerald_vivid"
-        android:textSize="10sp"
-        android:textStyle="bold" />
-
-</LinearLayout>
+</FrameLayout>

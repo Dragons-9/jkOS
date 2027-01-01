@@ -17,11 +17,12 @@ import kotlin.math.roundToInt
 
 /**
  * Loads drawable resources (4K JPG/PNG or VectorDrawable) and sanitized local user photos
- * into memory-safe center-cropped Bitmaps.
+ * into memory-safe framed/center-cropped Bitmaps.
  *
  * Hardened (SEC-04):
  * - Validates image MIME types and 15 MB import cap.
- * - Re-encodes imported photos to <= 1080px JPEG (strips personal EXIF/GPS metadata).
+ * - Re-encodes imported photos (<= 1080px for widgets, <= 2800px for custom wallpaper) to JPEG
+ *   (strips personal EXIF/GPS metadata).
  * - Guards against decompression bombs (> 16384px), extreme aspect ratios, OOM, and path traversal.
  */
 object WallpaperBitmapHelper {
@@ -29,38 +30,92 @@ object WallpaperBitmapHelper {
     const val MAX_CUSTOM_PHOTOS = 30
     const val MAX_IMPORT_BYTES = 15 * 1024 * 1024 // 15 MB
     const val MAX_IMPORT_DIMENSION = 1080
+    const val MAX_WALLPAPER_IMPORT_DIMENSION = 2800
     const val MAX_DECODE_DIMENSION = 16384
+
+    private const val DIR_DOOM_PHOTOS = "doom_photos"
+    private const val DIR_DOOM_WALLPAPER = "doom_wallpaper"
+
+    fun loadFramedWallpaper(
+        context: Context,
+        choiceId: String,
+        customPath: String?,
+        targetWidth: Int,
+        targetHeight: Int,
+        zoom: Float = WallpaperFramingMath.DEFAULT_ZOOM,
+        panX: Float = WallpaperFramingMath.DEFAULT_PAN_X,
+        @DrawableRes overrideBuiltInDrawableRes: Int? = null
+    ): Bitmap {
+        if (choiceId == WallpaperCatalog.ID_CUSTOM && !customPath.isNullOrBlank()) {
+            loadFramedFile(
+                context = context,
+                path = customPath,
+                targetWidth = targetWidth,
+                targetHeight = targetHeight,
+                zoom = zoom,
+                panX = panX
+            )?.let { return it }
+        }
+        val resId = overrideBuiltInDrawableRes ?: WallpaperCatalog.resolveDrawable(choiceId)
+        return loadFramedDrawable(
+            context = context,
+            drawableRes = resId,
+            targetWidth = targetWidth,
+            targetHeight = targetHeight,
+            zoom = zoom,
+            panX = panX
+        )
+    }
+
+    fun loadPreviewBitmap(
+        context: Context,
+        choiceId: String,
+        customPath: String?,
+        maxDim: Int = 1280,
+        @DrawableRes overrideBuiltInDrawableRes: Int? = null
+    ): Bitmap {
+        val safeMax = maxDim.coerceIn(256, 2048)
+        if (choiceId == WallpaperCatalog.ID_CUSTOM && !customPath.isNullOrBlank()) {
+            decodeRawSafeFile(context, customPath, safeMax, safeMax)?.let { return it }
+        }
+        val resId = overrideBuiltInDrawableRes ?: WallpaperCatalog.resolveDrawable(choiceId)
+        decodeRawSafeDrawable(context, resId, safeMax, safeMax)?.let { return it }
+        return loadFramedDrawable(context, resId, safeMax, (safeMax * 16) / 9)
+    }
 
     fun loadCenterCroppedDrawable(
         context: Context,
         @DrawableRes drawableRes: Int,
         targetWidth: Int,
         targetHeight: Int,
-        horizontalFocusBias: Float = 0.5f
+        horizontalFocusBias: Float = WallpaperFramingMath.DEFAULT_PAN_X
+    ): Bitmap = loadFramedDrawable(
+        context = context,
+        drawableRes = drawableRes,
+        targetWidth = targetWidth,
+        targetHeight = targetHeight,
+        zoom = WallpaperFramingMath.DEFAULT_ZOOM,
+        panX = horizontalFocusBias
+    )
+
+    fun loadFramedDrawable(
+        context: Context,
+        @DrawableRes drawableRes: Int,
+        targetWidth: Int,
+        targetHeight: Int,
+        zoom: Float = WallpaperFramingMath.DEFAULT_ZOOM,
+        panX: Float = WallpaperFramingMath.DEFAULT_PAN_X
     ): Bitmap {
         val safeW = targetWidth.coerceAtLeast(1)
         val safeH = targetHeight.coerceAtLeast(1)
-        val bias = horizontalFocusBias.coerceIn(0f, 1f)
+        val clampedZoom = WallpaperFramingMath.clampZoom(zoom)
+        val clampedPanX = WallpaperFramingMath.clampPanX(panX)
 
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeResource(context.resources, drawableRes, bounds)
-        if (bounds.outWidth > 0 && bounds.outHeight > 0 &&
-            bounds.outWidth <= MAX_DECODE_DIMENSION && bounds.outHeight <= MAX_DECODE_DIMENSION
-        ) {
-            val decodeOpts = BitmapFactory.Options().apply {
-                inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, safeW, safeH)
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-            val raw = try {
-                BitmapFactory.decodeResource(context.resources, drawableRes, decodeOpts)
-            } catch (_: OutOfMemoryError) {
-                null
-            }
-            if (raw != null) {
-                val cropped = centerCropBitmap(raw, safeW, safeH, bias)
-                if (cropped !== raw) raw.recycle()
-                return cropped
-            }
+        val raw = decodeRawSafeDrawable(context, drawableRes, safeW, safeH)
+        if (raw != null) {
+            val cropped = cropBitmapWithFraming(raw, safeW, safeH, clampedZoom, clampedPanX)
+            if (cropped !== raw) raw.recycle()
+            return cropped
         }
 
         val drawable = ContextCompat.getDrawable(context, drawableRes)
@@ -69,65 +124,66 @@ object WallpaperBitmapHelper {
             val canvas = Canvas(output)
             val intrinsicW = drawable.intrinsicWidth.takeIf { it > 0 } ?: safeW
             val intrinsicH = drawable.intrinsicHeight.takeIf { it > 0 } ?: safeH
-            val scale = max(safeW.toFloat() / intrinsicW, safeH.toFloat() / intrinsicH)
-            val drawW = (intrinsicW * scale).roundToInt()
-            val drawH = (intrinsicH * scale).roundToInt()
-            val left = ((safeW - drawW) * bias).roundToInt()
-            val top = (safeH - drawH) / 2
+            val transform = WallpaperFramingMath.computeCropTransform(
+                sourceWidth = intrinsicW,
+                sourceHeight = intrinsicH,
+                targetWidth = safeW,
+                targetHeight = safeH,
+                zoom = clampedZoom,
+                panX = clampedPanX
+            )
+            val left = transform.translateX.roundToInt()
+            val top = transform.translateY.roundToInt()
+            val drawW = transform.scaledWidth.roundToInt()
+            val drawH = transform.scaledHeight.roundToInt()
             drawable.setBounds(left, top, left + drawW, top + drawH)
             drawable.draw(canvas)
         }
         return output
     }
 
-    /**
-     * Loads a local custom photo strictly constrained to `filesDir/doom_photos` with
-     * decompression-bomb, extreme-aspect-ratio, and OOM protections.
-     */
     fun loadCenterCroppedFile(
         context: Context,
         path: String,
         targetWidth: Int,
         targetHeight: Int
-    ): Bitmap? {
-        val photosRoot = File(context.applicationContext.filesDir, "doom_photos").canonicalFile
-        val file = File(path).canonicalFile
-        if (!file.path.startsWith(photosRoot.path + File.separator) || !file.isFile) {
-            return null
-        }
+    ): Bitmap? = loadFramedFile(
+        context = context,
+        path = path,
+        targetWidth = targetWidth,
+        targetHeight = targetHeight,
+        zoom = WallpaperFramingMath.DEFAULT_ZOOM,
+        panX = WallpaperFramingMath.DEFAULT_PAN_X
+    )
 
+    fun loadFramedFile(
+        context: Context,
+        path: String,
+        targetWidth: Int,
+        targetHeight: Int,
+        zoom: Float = WallpaperFramingMath.DEFAULT_ZOOM,
+        panX: Float = WallpaperFramingMath.DEFAULT_PAN_X
+    ): Bitmap? {
         val safeW = targetWidth.coerceAtLeast(1)
         val safeH = targetHeight.coerceAtLeast(1)
-
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
-            bounds.outWidth > MAX_DECODE_DIMENSION || bounds.outHeight > MAX_DECODE_DIMENSION
-        ) {
-            return null
-        }
-
-        val decodeOpts = BitmapFactory.Options().apply {
-            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, safeW, safeH)
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val raw = try {
-            BitmapFactory.decodeFile(file.path, decodeOpts)
-        } catch (_: OutOfMemoryError) {
-            null
-        } ?: return null
-
-        val cropped = centerCropBitmap(raw, safeW, safeH, 0.5f)
+        val raw = decodeRawSafeFile(context, path, safeW, safeH) ?: return null
+        val cropped = cropBitmapWithFraming(raw, safeW, safeH, zoom, panX)
         if (cropped !== raw) raw.recycle()
         return cropped
     }
 
-    /**
-     * Validates image MIME types, reads at most [MAX_IMPORT_BYTES], downsamples & re-encodes
-     * into a clean <= 1080px JPEG inside `filesDir/doom_photos` (stripping EXIF/GPS metadata).
-     * Cleans up any partial file on error.
-     */
-    fun importSanitizedPhoto(context: Context, uri: Uri, destFile: File): Boolean {
+    fun customWallpaperFile(context: Context): File {
+        val dir = File(context.applicationContext.filesDir, DIR_DOOM_WALLPAPER).apply { mkdirs() }
+        return File(dir, "custom_wallpaper.jpg")
+    }
+
+    fun importSanitizedPhoto(
+        context: Context,
+        uri: Uri,
+        destFile: File,
+        maxDimension: Int = MAX_IMPORT_DIMENSION
+    ): Boolean {
+        val safeMaxDim = maxDimension.coerceIn(512, MAX_WALLPAPER_IMPORT_DIMENSION)
         val mime = context.contentResolver.getType(uri)
         if (mime != null && !mime.startsWith("image/", ignoreCase = true)) {
             return false
@@ -163,8 +219,8 @@ object WallpaperBitmapHelper {
             inSampleSize = calculateInSampleSize(
                 bounds.outWidth,
                 bounds.outHeight,
-                MAX_IMPORT_DIMENSION,
-                MAX_IMPORT_DIMENSION
+                safeMaxDim,
+                safeMaxDim
             )
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
@@ -174,12 +230,13 @@ object WallpaperBitmapHelper {
             null
         } ?: return false
 
-        val resized = fitInsideSquare(decoded, MAX_IMPORT_DIMENSION)
+        val resized = fitInsideSquare(decoded, safeMaxDim)
         if (resized !== decoded) decoded.recycle()
 
         return try {
+            destFile.parentFile?.mkdirs()
             FileOutputStream(destFile).use { fos ->
-                if (!resized.compress(Bitmap.CompressFormat.JPEG, 88, fos)) {
+                if (!resized.compress(Bitmap.CompressFormat.JPEG, 90, fos)) {
                     destFile.delete()
                     return false
                 }
@@ -193,6 +250,70 @@ object WallpaperBitmapHelper {
         }
     }
 
+    private fun isAllowedLocalImageFile(context: Context, path: String): File? {
+        val file = try {
+            File(path).canonicalFile
+        } catch (_: Exception) {
+            return null
+        }
+        if (!file.isFile) return null
+        val filesRoot = context.applicationContext.filesDir
+        val photosRoot = File(filesRoot, DIR_DOOM_PHOTOS).canonicalFile
+        val wallpaperRoot = File(filesRoot, DIR_DOOM_WALLPAPER).canonicalFile
+        val allowed = file.path.startsWith(photosRoot.path + File.separator) ||
+            file.path.startsWith(wallpaperRoot.path + File.separator)
+        return if (allowed) file else null
+    }
+
+    private fun decodeRawSafeDrawable(
+        context: Context,
+        @DrawableRes drawableRes: Int,
+        reqWidth: Int,
+        reqHeight: Int
+    ): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeResource(context.resources, drawableRes, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
+            bounds.outWidth > MAX_DECODE_DIMENSION || bounds.outHeight > MAX_DECODE_DIMENSION
+        ) {
+            return null
+        }
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return try {
+            BitmapFactory.decodeResource(context.resources, drawableRes, decodeOpts)
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+    }
+
+    private fun decodeRawSafeFile(
+        context: Context,
+        path: String,
+        reqWidth: Int,
+        reqHeight: Int
+    ): Bitmap? {
+        val file = isAllowedLocalImageFile(context, path) ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
+            bounds.outWidth > MAX_DECODE_DIMENSION || bounds.outHeight > MAX_DECODE_DIMENSION
+        ) {
+            return null
+        }
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return try {
+            BitmapFactory.decodeFile(file.path, decodeOpts)
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+    }
+
     private fun fitInsideSquare(source: Bitmap, maxDim: Int): Bitmap {
         val largest = max(source.width, source.height)
         if (largest <= maxDim) return source
@@ -202,34 +323,57 @@ object WallpaperBitmapHelper {
         return Bitmap.createScaledBitmap(source, newW, newH, true)
     }
 
-    private fun centerCropBitmap(
+    private fun cropBitmapWithFraming(
         source: Bitmap,
         targetWidth: Int,
         targetHeight: Int,
-        horizontalFocusBias: Float
+        zoom: Float,
+        panX: Float
     ): Bitmap {
-        if (source.width == targetWidth && source.height == targetHeight) return source
+        val clampedZoom = WallpaperFramingMath.clampZoom(zoom)
+        if (source.width == targetWidth && source.height == targetHeight && clampedZoom == 1.0f) {
+            return source
+        }
         val output = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
-        val scale = max(
-            targetWidth.toFloat() / source.width.toFloat(),
-            targetHeight.toFloat() / source.height.toFloat()
+        val transform = WallpaperFramingMath.computeCropTransform(
+            sourceWidth = source.width,
+            sourceHeight = source.height,
+            targetWidth = targetWidth,
+            targetHeight = targetHeight,
+            zoom = clampedZoom,
+            panX = panX
         )
-        val dx = (targetWidth - source.width * scale) * horizontalFocusBias.coerceIn(0f, 1f)
-        val dy = (targetHeight - source.height * scale) * 0.5f
         val matrix = Matrix().apply {
-            setScale(scale, scale)
-            postTranslate(dx, dy)
+            setScale(transform.scale, transform.scale)
+            postTranslate(transform.translateX, transform.translateY)
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         canvas.drawBitmap(source, matrix, paint)
         return output
     }
 
-    /**
-     * Computes power-of-2 sample size while also bounding extreme aspect ratios so
-     * neither decoded dimension exceeds `max(reqW, reqH) * 2`.
-     */
+    fun roundBitmapCorners(source: Bitmap, cornerRadiusPx: Float): Bitmap {
+        val w = source.width.coerceAtLeast(1)
+        val h = source.height.coerceAtLeast(1)
+        val r = cornerRadiusPx.coerceIn(0f, minOf(w, h) * 0.5f)
+        if (r <= 0f) return source
+
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val path = android.graphics.Path().apply {
+            addRoundRect(
+                0f, 0f, w.toFloat(), h.toFloat(),
+                r, r,
+                android.graphics.Path.Direction.CW
+            )
+        }
+        canvas.clipPath(path)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(source, 0f, 0f, paint)
+        return out
+    }
+
     internal fun calculateInSampleSize(rawW: Int, rawH: Int, reqW: Int, reqH: Int): Int {
         var inSampleSize = 1
         val maxAllowedDim = (max(reqW, reqH) * 2).coerceAtLeast(512)

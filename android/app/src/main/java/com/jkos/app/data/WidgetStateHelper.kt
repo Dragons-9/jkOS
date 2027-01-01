@@ -16,10 +16,6 @@ object WidgetStateHelper {
         data class BuiltInResource(val resourceId: Int, val label: String) : PhotoSlot()
     }
 
-    /**
-     * Builds the ordered photo pool from user photos + optional built-in Doom visuals.
-     * Falls back to built-in visuals if user opted out of built-in AND has no custom photos yet.
-     */
     fun buildPhotoPool(
         customPaths: List<String>,
         useBuiltIn: Boolean,
@@ -35,14 +31,12 @@ object WidgetStateHelper {
         return pool
     }
 
-    /** Safely normalizes an index into [0, poolSize - 1], returning 0 for empty pools. */
     fun safePhotoIndex(currentIndex: Int, poolSize: Int): Int {
         if (poolSize <= 0) return 0
         val mod = currentIndex % poolSize
         return if (mod < 0) mod + poolSize else mod
     }
 
-    /** Advances photo index by +1 with wrap-around. */
     fun nextPhotoIndex(currentIndex: Int, poolSize: Int): Int {
         if (poolSize <= 0) return 0
         return (safePhotoIndex(currentIndex, poolSize) + 1) % poolSize
@@ -53,20 +47,33 @@ object WidgetStateHelper {
         return "${safePhotoIndex(currentIndex, poolSize) + 1}/$poolSize"
     }
 
-    /** Formats armor-reactor battery status line in French. */
+    /**
+     * Formats clean, minimalist French battery status (zero role-play wording).
+     */
     fun formatBatteryStatus(percent: Int, isCharging: Boolean): String {
         val clamped = percent.coerceIn(0, 100)
         return when {
-            isCharging && clamped >= 100 -> "⚡ CHARGE COMPLÈTE"
-            isCharging -> "⚡ RÉACTEUR EN CHARGE"
-            clamped <= 15 -> "⚠ ÉNERGIE CRITIQUE"
-            clamped <= 30 -> "ÉNERGIE FAIBLE"
-            clamped >= 85 -> "ARMURE OPTIMALE"
-            else -> "ARMURE STABLE"
+            isCharging && clamped >= 100 -> "Chargée"
+            isCharging -> "En charge"
+            else -> "Débranché"
         }
     }
 
-    /** Parses direct coordinate input like "48.8566, 2.3522" or returns null for city names. */
+    fun formatWeatherSummary(cityName: String, condition: String): String {
+        val cleanCity = cityName.trim().ifEmpty { "Paris" }
+        val cleanCond = condition.trim()
+        return if (cleanCond.isEmpty()) cleanCity else "$cleanCity · $cleanCond"
+    }
+
+    fun isCompactWeatherSize(widthDp: Int, heightDp: Int): Boolean =
+        widthDp < 220 || heightDp < 72
+
+    fun formatWeatherWideSubtitle(cityName: String, windSpeedKmh: Double): String {
+        val cleanCity = cityName.trim().ifEmpty { "Paris" }
+        val windRounded = kotlin.math.round(windSpeedKmh).toInt().coerceAtLeast(0)
+        return "$cleanCity · Vent $windRounded km/h"
+    }
+
     fun parseCoordinateInput(raw: String): Pair<Double, Double>? {
         val parts = raw.trim().split(",")
         if (parts.size != 2) return null
@@ -76,22 +83,12 @@ object WidgetStateHelper {
         return lat to lon
     }
 
-    // --- Weather Cooldown & Battery-Safe Auto-Refresh Logic ---
-
-    /**
-     * Enforces a 60s cooldown on manual tap-to-refresh so Open-Meteo is never spammed.
-     */
     fun canManualRefreshWeather(nowMs: Long, lastAttemptMs: Long): Boolean {
         if (lastAttemptMs <= 0L) return true
         val elapsed = nowMs - lastAttemptMs
         return elapsed < 0L || elapsed >= MANUAL_WEATHER_COOLDOWN_MS
     }
 
-    /**
-     * Battery-friendly wake/home-return weather staleness check:
-     * - Strict 5 min minimum gap between auto attempts (prevents retry loops when offline or rapidly waking).
-     * - Stale threshold: >= 30 min in Normal mode, >= 60 min in Éco mode (or immediately if no cache yet).
-     */
     fun shouldAutoRefreshWeather(
         nowMs: Long,
         lastSuccessMs: Long,
@@ -112,18 +109,5 @@ object WidgetStateHelper {
         }
         val sinceSuccess = nowMs - lastSuccessMs
         return sinceSuccess < 0L || sinceSuccess >= staleWindowMs
-    }
-
-    // --- Gemini Local Manual Quota Counter ---
-
-    fun incrementGeminiCounter(currentUsed: Int): Int =
-        (currentUsed.coerceAtLeast(0)) + 1
-
-    fun resetGeminiCounter(): Int = 0
-
-    fun formatGeminiCounterLine(used: Int, limit: Int): String {
-        val safeUsed = used.coerceAtLeast(0)
-        val safeLimit = limit.coerceAtLeast(1)
-        return "$safeUsed/$safeLimit • Ouvrir"
     }
 }

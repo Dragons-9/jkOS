@@ -192,7 +192,7 @@ object OpenMeteoClient {
             instanceFollowRedirects = false
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("User-Agent", "jkOS-Android/1.0")
+            setRequestProperty("User-Agent", "jkOS-Android/2.0")
         }
         try {
             val status = conn.responseCode

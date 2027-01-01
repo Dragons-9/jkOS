@@ -10,8 +10,8 @@ import org.junit.Test
 class WidgetStateHelperTest {
 
     private val sampleBuiltIns = listOf(
-        WidgetStateHelper.PhotoSlot.BuiltInResource(1, "Masque"),
-        WidgetStateHelper.PhotoSlot.BuiltInResource(2, "Latvérie"),
+        WidgetStateHelper.PhotoSlot.BuiltInResource(1, "Loki"),
+        WidgetStateHelper.PhotoSlot.BuiltInResource(2, "Émeraude"),
         WidgetStateHelper.PhotoSlot.BuiltInResource(3, "Sceau")
     )
 
@@ -47,13 +47,39 @@ class WidgetStateHelperTest {
     }
 
     @Test
-    fun formatBatteryStatus_returnsAccurateFrenchArmorStates() {
-        assertEquals("⚡ CHARGE COMPLÈTE", WidgetStateHelper.formatBatteryStatus(100, isCharging = true))
-        assertEquals("⚡ RÉACTEUR EN CHARGE", WidgetStateHelper.formatBatteryStatus(65, isCharging = true))
-        assertEquals("⚠ ÉNERGIE CRITIQUE", WidgetStateHelper.formatBatteryStatus(12, isCharging = false))
-        assertEquals("ÉNERGIE FAIBLE", WidgetStateHelper.formatBatteryStatus(25, isCharging = false))
-        assertEquals("ARMURE STABLE", WidgetStateHelper.formatBatteryStatus(60, isCharging = false))
-        assertEquals("ARMURE OPTIMALE", WidgetStateHelper.formatBatteryStatus(92, isCharging = false))
+    fun formatBatteryStatus_returnsCleanMinimalFrenchWithoutRolePlay() {
+        assertEquals("Chargée", WidgetStateHelper.formatBatteryStatus(100, isCharging = true))
+        assertEquals("En charge", WidgetStateHelper.formatBatteryStatus(65, isCharging = true))
+        assertEquals("Débranché", WidgetStateHelper.formatBatteryStatus(12, isCharging = false))
+        assertEquals("Débranché", WidgetStateHelper.formatBatteryStatus(60, isCharging = false))
+        assertEquals("Débranché", WidgetStateHelper.formatBatteryStatus(92, isCharging = false))
+
+        val forbidden = listOf("armure", "réacteur", "fatalis", "latvérie", "citadelle")
+        for (pct in listOf(0, 12, 25, 60, 92, 100)) {
+            for (charging in listOf(false, true)) {
+                val label = WidgetStateHelper.formatBatteryStatus(pct, charging).lowercase()
+                for (word in forbidden) {
+                    assertFalse("Unexpected RP word '$word' in '$label'", label.contains(word))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun formatWeatherSummary_andAdaptiveWeatherThresholds_workCleanly() {
+        assertEquals("Paris · Nuageux", WidgetStateHelper.formatWeatherSummary("Paris", "Nuageux"))
+        assertEquals("Lyon · Ciel dégagé", WidgetStateHelper.formatWeatherSummary("  Lyon ", " Ciel dégagé "))
+        assertEquals("Paris", WidgetStateHelper.formatWeatherSummary("Paris", ""))
+        assertEquals("Paris · Averse", WidgetStateHelper.formatWeatherSummary("", "Averse"))
+
+        assertEquals("Paris · Vent 9 km/h", WidgetStateHelper.formatWeatherWideSubtitle("Paris", 8.7))
+        assertEquals("Paris · Vent 0 km/h", WidgetStateHelper.formatWeatherWideSubtitle("", -2.0))
+
+        assertTrue(WidgetStateHelper.isCompactWeatherSize(widthDp = 180, heightDp = 56))
+        assertTrue(WidgetStateHelper.isCompactWeatherSize(widthDp = 260, heightDp = 64))
+        assertTrue(WidgetStateHelper.isCompactWeatherSize(widthDp = 200, heightDp = 96))
+        assertFalse(WidgetStateHelper.isCompactWeatherSize(widthDp = 240, heightDp = 80))
+        assertFalse(WidgetStateHelper.isCompactWeatherSize(widthDp = 320, heightDp = 120))
     }
 
     @Test
@@ -62,14 +88,6 @@ class WidgetStateHelperTest {
         assertNull(WidgetStateHelper.parseCoordinateInput("Paris"))
         assertNull(WidgetStateHelper.parseCoordinateInput("95.0, 2.35"))
         assertNull(WidgetStateHelper.parseCoordinateInput("48.85, 200.0"))
-    }
-
-    @Test
-    fun geminiCounter_incrementsAndResetsSafely() {
-        assertEquals(1, WidgetStateHelper.incrementGeminiCounter(0))
-        assertEquals(1, WidgetStateHelper.incrementGeminiCounter(-4))
-        assertEquals(0, WidgetStateHelper.resetGeminiCounter())
-        assertEquals("12/50 • Ouvrir", WidgetStateHelper.formatGeminiCounterLine(12, 50))
     }
 
     @Test
@@ -86,14 +104,11 @@ class WidgetStateHelperTest {
         val min = 60_000L
         val t0 = 1_700_000_000_000L
 
-        // Empty cache should trigger immediately if no recent attempt
         assertTrue(WidgetStateHelper.shouldAutoRefreshWeather(t0, lastSuccessMs = 0L, lastAttemptMs = 0L, isNormalIntensity = false))
 
-        // Rapid wake within 5 minutes of previous attempt is always suppressed (even if cache stale/empty)
         assertFalse(WidgetStateHelper.shouldAutoRefreshWeather(t0 + 4 * min, lastSuccessMs = 0L, lastAttemptMs = t0, isNormalIntensity = true))
         assertTrue(WidgetStateHelper.shouldAutoRefreshWeather(t0 + 5 * min, lastSuccessMs = 0L, lastAttemptMs = t0, isNormalIntensity = true))
 
-        // Normal mode stale after 30 min; Éco mode stale after 60 min
         assertFalse(WidgetStateHelper.shouldAutoRefreshWeather(t0 + 29 * min, lastSuccessMs = t0, lastAttemptMs = t0, isNormalIntensity = true))
         assertTrue(WidgetStateHelper.shouldAutoRefreshWeather(t0 + 30 * min, lastSuccessMs = t0, lastAttemptMs = t0, isNormalIntensity = true))
 

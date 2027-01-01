@@ -24,7 +24,7 @@
         android:theme="@style/Theme.JkOS"
         android:usesCleartextTraffic="false">
 
-        <!-- Doom OS Liquid Glass Interface -->
+        <!-- jkOS Liquid Glass Multi-Theme Interface -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -35,7 +35,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Fond d'écran animé Fatalis (AMOLED + braises émeraude + runes + réveil météo) -->
+        <!-- Fond d'écran animé AMOLED multi-thème (cape au vent + horloge profondeur + brume + réveil météo) -->
         <service
             android:name=".wallpaper.DoomLiveWallpaperService"
             android:exported="true"
@@ -54,33 +54,39 @@
             android:name=".widget.WidgetActionReceiver"
             android:exported="false" />
 
-        <!-- Widget 1A : Horloge Fatalis (4x2) -->
+        <!-- Widget 1A : Horloge Liquid Glass (4x2) -->
         <receiver
             android:name=".widget.ClockWidgetProvider"
             android:exported="true"
             android:label="@string/widget_clock_4x2_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_clock_4x2_info" />
         </receiver>
 
-        <!-- Widget 1B : Horloge Fatalis Compacte (2x2) -->
+        <!-- Widget 1B : Horloge Liquid Glass (2x2) -->
         <receiver
             android:name=".widget.ClockCompactWidgetProvider"
             android:exported="true"
             android:label="@string/widget_clock_2x2_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_clock_2x2_info" />
         </receiver>
 
-        <!-- Widget 2 : Météo Fatalis (4x2, Open-Meteo gratuit) -->
+        <!-- Widget 2 : Météo (3x1 / redimensionnable, Open-Meteo gratuit) -->
         <receiver
             android:name=".widget.WeatherWidgetProvider"
             android:exported="true"
@@ -93,7 +99,7 @@
                 android:resource="@xml/widget_weather_info" />
         </receiver>
 
-        <!-- Widget 3A : Cadre Photo Fatalis (2x2) -->
+        <!-- Widget 3A : Photo (2x2) -->
         <receiver
             android:name=".widget.PhotoWidgetProvider"
             android:exported="true"
@@ -106,7 +112,7 @@
                 android:resource="@xml/widget_photo_2x2_info" />
         </receiver>
 
-        <!-- Widget 3B : Cadre Photo Fatalis Large (4x2) -->
+        <!-- Widget 3B : Photo Large (4x2) -->
         <receiver
             android:name=".widget.PhotoWideWidgetProvider"
             android:exported="true"
@@ -119,7 +125,7 @@
                 android:resource="@xml/widget_photo_4x2_info" />
         </receiver>
 
-        <!-- Widget 4 : Réacteur Batterie Fatalis (2x2 / 2x1) -->
+        <!-- Widget 4 : Batterie Rune (1x1 / 2x1 / 2x2) -->
         <receiver
             android:name=".widget.BatteryWidgetProvider"
             android:exported="true"
@@ -134,19 +140,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_battery_info" />
-        </receiver>
-
-        <!-- Widget 5 (Bonus) : Raccourci Gemini & Quotas (2x1) -->
-        <receiver
-            android:name=".widget.GeminiShortcutWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_gemini_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_gemini_info" />
         </receiver>
 
     </application>

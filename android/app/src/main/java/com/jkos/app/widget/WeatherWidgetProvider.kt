@@ -7,32 +7,34 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.widget.RemoteViews
 import com.jkos.app.R
 import com.jkos.app.data.DoomPrefs
 import com.jkos.app.data.OpenMeteoClient
 import com.jkos.app.data.WidgetStateHelper
 import com.jkos.app.theme.ThemeEngine
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
- * 4x2 Real Weather Widget powered by the 100% free Open-Meteo HTTPS API (zero API key).
- * - Displays cached SharedPreferences data instantaneously.
- * - Tap-to-refresh routed via non-exported [WidgetActionReceiver] with 60s cooldown (SEC-02).
- * - Battery-safe auto-refresh on home wake via [refreshIfStaleOnWake] (30m Normal / 60m Éco,
- *   5m minimum attempt gap, zero background service or wake locks).
+ * Resizable & adaptive Theme-Aware Liquid Glass Weather pill powered by free Open-Meteo HTTPS API.
+ * - Compact (`width < 220dp` or `height < 72dp`): sleek single-row pill (`12°  Paris · Nuageux`).
+ * - Wide/Tall (`>= 220dp && >= 72dp`): airy two-column pill (`40sp` temp left, `Nuageux` + `Paris · Vent 9 km/h` right).
+ * - Wake auto-refresh preserved + tap-to-refresh via non-exported [WidgetActionReceiver] (SEC-02).
  */
 class WeatherWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private val executor = Executors.newSingleThreadExecutor()
 
-        /**
-         * Immediate forced refresh invoked from MainActivity right after the user selects a new city.
-         */
+        fun refreshCachedDisplay(context: Context) {
+            val appContext = context.applicationContext
+            val manager = AppWidgetManager.getInstance(appContext)
+            val ids = manager.getAppWidgetIds(ComponentName(appContext, WeatherWidgetProvider::class.java))
+            if (ids.isEmpty()) return
+            renderCached(appContext, manager, ids)
+        }
+
         fun requestImmediateRefresh(context: Context) {
             val appContext = context.applicationContext
             val manager = AppWidgetManager.getInstance(appContext)
@@ -42,10 +44,6 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             fetchAndUpdateAsync(appContext, ids, pendingResult = null, force = true)
         }
 
-        /**
-         * Invoked from non-exported [WidgetActionReceiver] when the user taps the weather widget.
-         * Enforces a 60s cooldown so Open-Meteo is never spammed.
-         */
         internal fun handleManualRefresh(
             context: Context,
             pendingResult: BroadcastReceiver.PendingResult
@@ -67,11 +65,6 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             fetchAndUpdateAsync(appContext, ids, pendingResult = pendingResult, force = true)
         }
 
-        /**
-         * Ultra-battery-friendly auto-refresh hooked into `DoomLiveWallpaperService.onVisibilityChanged(true)`.
-         * Does nothing if no weather widget is placed, or if cache is still fresh
-         * (< 30 min in Normal mode, < 60 min in Éco mode) or last attempt was < 5 min ago.
-         */
         fun refreshIfStaleOnWake(context: Context) {
             val appContext = context.applicationContext
             val manager = AppWidgetManager.getInstance(appContext)
@@ -89,75 +82,77 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             fetchAndUpdateAsync(appContext, ids, pendingResult = null, force = true)
         }
 
-        fun refreshCachedDisplay(context: Context) {
-            val appContext = context.applicationContext
-            val manager = AppWidgetManager.getInstance(appContext)
-            val ids = manager.getAppWidgetIds(ComponentName(appContext, WeatherWidgetProvider::class.java))
-            if (ids.isNotEmpty()) {
-                renderCached(appContext, manager, ids)
+        fun renderCached(context: Context, manager: AppWidgetManager, widgetIds: IntArray) {
+            for (id in widgetIds) {
+                renderSingle(context, manager, id, manager.getAppWidgetOptions(id))
             }
         }
 
-        fun renderCached(context: Context, manager: AppWidgetManager, widgetIds: IntArray) {
+        internal fun renderSingle(
+            context: Context,
+            manager: AppWidgetManager,
+            widgetId: Int,
+            options: Bundle?
+        ) {
             val location = DoomPrefs.getWeatherLocation(context)
             val cached = DoomPrefs.getCachedWeather(context)
-            val theme = ThemeEngine.getActiveTheme(context)
-            val accentVivid = ThemeEngine.parseColorSafe(theme.accentVividHex, 0xFF10E068.toInt())
-            val accentPrimary = ThemeEngine.parseColorSafe(theme.accentPrimaryHex, 0xFF00C853.toInt())
-            val timeFormat = SimpleDateFormat("HH:mm", Locale.FRANCE)
+            val activeTheme = ThemeEngine.getActiveTheme(context)
 
-            for (id in widgetIds) {
-                val views = RemoteViews(context.packageName, R.layout.widget_weather)
-                views.setInt(R.id.widget_weather_root, "setBackgroundResource", theme.widgetFrameRes)
-                views.setTextColor(R.id.widget_weather_city, accentPrimary)
-                views.setTextColor(R.id.widget_weather_desc, accentVivid)
-                views.setTextColor(R.id.widget_weather_glyph, accentVivid)
-                views.setTextViewText(R.id.widget_weather_city, location.cityName.uppercase(Locale.FRANCE))
+            val widthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180)
+                ?.takeIf { it > 0 } ?: 180
+            val heightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 56)
+                ?.takeIf { it > 0 } ?: 56
+            val compact = WidgetStateHelper.isCompactWeatherSize(widthDp, heightDp)
 
-                if (cached != null) {
-                    val (forecast, updatedAt) = cached
+            val views = RemoteViews(
+                context.packageName,
+                if (compact) R.layout.widget_weather_compact else R.layout.widget_weather
+            )
+            views.setInt(R.id.widget_weather_root, "setBackgroundResource", activeTheme.widgetFrameRes)
+
+            if (cached != null) {
+                val (forecast, _) = cached
+                val tempStr = OpenMeteoClient.formatTemperature(forecast.temperatureC)
+                val condition = OpenMeteoClient.wmoCodeToFrenchDescription(forecast.weatherCode)
+
+                views.setTextViewText(R.id.widget_weather_temp, tempStr)
+                if (compact) {
                     views.setTextViewText(
-                        R.id.widget_weather_temp,
-                        OpenMeteoClient.formatTemperature(forecast.temperatureC)
+                        R.id.widget_weather_summary,
+                        WidgetStateHelper.formatWeatherSummary(location.cityName, condition)
                     )
-                    views.setTextViewText(
-                        R.id.widget_weather_desc,
-                        OpenMeteoClient.wmoCodeToFrenchDescription(forecast.weatherCode)
-                    )
-                    views.setTextViewText(
-                        R.id.widget_weather_details,
-                        OpenMeteoClient.formatDetailsLine(forecast)
-                    )
-                    views.setTextViewText(
-                        R.id.widget_weather_glyph,
-                        OpenMeteoClient.wmoCodeToGlyph(forecast.weatherCode)
-                    )
-                    val stamp = if (updatedAt > 0L) "↻ ${timeFormat.format(Date(updatedAt))}" else "↻ MàJ"
-                    views.setTextViewText(R.id.widget_weather_updated, stamp)
                 } else {
-                    views.setTextViewText(R.id.widget_weather_temp, "--°")
+                    views.setTextViewText(R.id.widget_weather_condition, condition)
                     views.setTextViewText(
-                        R.id.widget_weather_desc,
-                        context.getString(R.string.widget_weather_loading)
+                        R.id.widget_weather_subtitle,
+                        WidgetStateHelper.formatWeatherWideSubtitle(location.cityName, forecast.windSpeedKmh)
                     )
-                    views.setTextViewText(R.id.widget_weather_details, "Open-Meteo gratuit")
-                    views.setTextViewText(R.id.widget_weather_glyph, "◈")
-                    views.setTextViewText(R.id.widget_weather_updated, "↻ MàJ")
                 }
-
-                // Route tap exclusively through non-exported WidgetActionReceiver (SEC-02)
-                val refreshIntent = Intent(context, WidgetActionReceiver::class.java).apply {
-                    action = WidgetActionReceiver.ACTION_REFRESH_WEATHER
+            } else {
+                val loading = context.getString(R.string.widget_weather_loading)
+                views.setTextViewText(R.id.widget_weather_temp, "--°")
+                if (compact) {
+                    views.setTextViewText(
+                        R.id.widget_weather_summary,
+                        WidgetStateHelper.formatWeatherSummary(location.cityName, loading)
+                    )
+                } else {
+                    views.setTextViewText(R.id.widget_weather_condition, loading)
+                    views.setTextViewText(R.id.widget_weather_subtitle, location.cityName)
                 }
-                val pending = PendingIntent.getBroadcast(
-                    context,
-                    100 + id,
-                    refreshIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                views.setOnClickPendingIntent(R.id.widget_weather_root, pending)
-                manager.updateAppWidget(id, views)
             }
+
+            val refreshIntent = Intent(context, WidgetActionReceiver::class.java).apply {
+                action = WidgetActionReceiver.ACTION_REFRESH_WEATHER
+            }
+            val pending = PendingIntent.getBroadcast(
+                context,
+                100 + widgetId,
+                refreshIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_weather_root, pending)
+            manager.updateAppWidget(widgetId, views)
         }
 
         private fun fetchAndUpdateAsync(
@@ -204,5 +199,15 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             pendingResult = goAsync(),
             force = false
         )
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        renderSingle(context, appWidgetManager, appWidgetId, newOptions)
     }
 }

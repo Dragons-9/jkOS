@@ -1,6 +1,8 @@
 package com.jkos.app.theme
 
+import com.jkos.app.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,7 +18,9 @@ class ThemeEngineTest {
         assertEquals("#050806", doom.bgColorHex)
         assertEquals("#00C853", doom.accentPrimaryHex)
         assertEquals("#10E068", doom.accentVividHex)
+        assertEquals(R.drawable.doom_user_custom, doom.wallpaperDrawableRes)
         assertEquals(LiveEffectStyle.LATVERIAN_RUNES_EMBERS, doom.liveEffectStyle)
+        assertFalse(ThemeEngine.isVioletTheme(doom))
 
         val violet = ThemeEngine.getById(ThemeEngine.THEME_PHANTOM_VIOLET)
         assertEquals("Flammes Violettes", violet.displayName)
@@ -26,7 +30,18 @@ class ThemeEngineTest {
         assertEquals("#E040FB", violet.accentVividHex)
         assertEquals("#F8F0FF", violet.textPrimaryHex)
         assertEquals("#D1B3FF", violet.textSecondaryHex)
+        assertEquals(R.drawable.phantom_wallpaper_main, violet.wallpaperDrawableRes)
         assertEquals(LiveEffectStyle.PHANTOM_VIOLET_FLAMES, violet.liveEffectStyle)
+        assertTrue(ThemeEngine.isVioletTheme(violet))
+
+        // Verify zero RP wording in theme metadata
+        val forbidden = listOf("latvérie", "fatalis", "armure", "réacteur", "citadelle")
+        for (theme in ThemeEngine.themes) {
+            val combined = "${theme.displayName} ${theme.subtitle} ${theme.heroKicker} ${theme.heroTitle} ${theme.widgetBrandTag}".lowercase()
+            for (word in forbidden) {
+                assertFalse("Unexpected RP word '$word' in theme '${theme.id}'", combined.contains(word))
+            }
+        }
     }
 
     @Test

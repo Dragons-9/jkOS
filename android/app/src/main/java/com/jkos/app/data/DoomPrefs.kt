@@ -2,11 +2,14 @@ package com.jkos.app.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.jkos.app.wallpaper.WallpaperCatalog
+import com.jkos.app.wallpaper.WallpaperFramingMath
+import com.jkos.app.widget.LiquidGlassClockSpec
 
 /**
- * Centralized SharedPreferences storage for jkOS (multi-theme Liquid Glass launcher companion).
- * Keeps active theme selection, live wallpaper settings, Open-Meteo weather cache,
- * photo widget state, and Gemini local manual counter lightweight and zero-dependency.
+ * Centralized SharedPreferences storage for jkOS (multi-theme Liquid Glass companion).
+ * Keeps active theme selection, live wallpaper framing & depth clock settings,
+ * Open-Meteo weather cache, per-widget photo state, and icon style/binding preferences.
  */
 object DoomPrefs {
     const val PREFS_NAME = "jkos_prefs"
@@ -14,6 +17,14 @@ object DoomPrefs {
     const val KEY_ACTIVE_THEME = "active_theme_id"
     const val KEY_ANIM_ENABLED = "wallpaper_anim_enabled"
     const val KEY_ANIM_INTENSITY = "wallpaper_anim_intensity"
+    const val KEY_WALLPAPER_CHOICE = "wallpaper_choice"
+    const val KEY_WALLPAPER_CUSTOM_PATH = "wallpaper_custom_path"
+    const val KEY_WALLPAPER_CUSTOM_UPDATED_MS = "wallpaper_custom_updated_ms"
+    const val KEY_WALLPAPER_ZOOM = "wallpaper_zoom"
+    const val KEY_WALLPAPER_PAN_X = "wallpaper_pan_x"
+    const val KEY_WALLPAPER_PARALLAX_ENABLED = "wallpaper_parallax_enabled"
+    const val KEY_DEPTH_CLOCK_ENABLED = "wallpaper_depth_clock_enabled"
+    const val KEY_DEPTH_CLOCK_Y = "wallpaper_depth_clock_y"
     const val INTENSITY_ECO = "eco"
     const val INTENSITY_NORMAL = "normal"
 
@@ -35,8 +46,9 @@ object DoomPrefs {
     private const val KEY_PHOTO_USE_BUILTIN = "photo_use_builtin"
     private const val KEY_PHOTO_INDEX = "photo_current_index"
 
-    private const val KEY_GEMINI_USED = "gemini_used_count"
-    private const val KEY_GEMINI_LIMIT = "gemini_daily_limit"
+    const val KEY_ICON_STYLE = "icon_style"
+    const val ICON_STYLE_FAITHFUL = "faithful"
+    const val ICON_STYLE_CLASSIC = "classic"
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -65,6 +77,94 @@ object DoomPrefs {
     fun setAnimationIntensity(context: Context, intensity: String) {
         val normalized = if (intensity == INTENSITY_NORMAL) INTENSITY_NORMAL else INTENSITY_ECO
         prefs(context).edit().putString(KEY_ANIM_INTENSITY, normalized).apply()
+    }
+
+    fun getWallpaperChoice(context: Context): String {
+        val stored = prefs(context).getString(KEY_WALLPAPER_CHOICE, WallpaperCatalog.DEFAULT_WALLPAPER_ID)
+        return if (stored != null && WallpaperCatalog.isValidChoice(stored)) {
+            stored
+        } else {
+            WallpaperCatalog.DEFAULT_WALLPAPER_ID
+        }
+    }
+
+    fun setWallpaperChoice(context: Context, choiceId: String) {
+        val normalized = if (WallpaperCatalog.isValidChoice(choiceId)) {
+            choiceId
+        } else {
+            WallpaperCatalog.DEFAULT_WALLPAPER_ID
+        }
+        prefs(context).edit().putString(KEY_WALLPAPER_CHOICE, normalized).apply()
+    }
+
+    fun getCustomWallpaperPath(context: Context): String? =
+        prefs(context).getString(KEY_WALLPAPER_CUSTOM_PATH, null)?.takeIf { it.isNotBlank() }
+
+    fun getCustomWallpaperUpdatedMs(context: Context): Long =
+        prefs(context).getLong(KEY_WALLPAPER_CUSTOM_UPDATED_MS, 0L)
+
+    fun setCustomWallpaperPath(context: Context, path: String, updatedAtMs: Long = System.currentTimeMillis()) {
+        prefs(context).edit()
+            .putString(KEY_WALLPAPER_CUSTOM_PATH, path)
+            .putLong(KEY_WALLPAPER_CUSTOM_UPDATED_MS, updatedAtMs)
+            .putString(KEY_WALLPAPER_CHOICE, WallpaperCatalog.ID_CUSTOM)
+            .apply()
+    }
+
+    fun getWallpaperZoom(context: Context): Float =
+        WallpaperFramingMath.clampZoom(
+            prefs(context).getFloat(KEY_WALLPAPER_ZOOM, WallpaperFramingMath.DEFAULT_ZOOM)
+        )
+
+    fun setWallpaperZoom(context: Context, zoom: Float) {
+        prefs(context).edit()
+            .putFloat(KEY_WALLPAPER_ZOOM, WallpaperFramingMath.clampZoom(zoom))
+            .apply()
+    }
+
+    fun getWallpaperPanX(context: Context): Float =
+        WallpaperFramingMath.clampPanX(
+            prefs(context).getFloat(KEY_WALLPAPER_PAN_X, WallpaperFramingMath.DEFAULT_PAN_X)
+        )
+
+    fun setWallpaperPanX(context: Context, panX: Float) {
+        prefs(context).edit()
+            .putFloat(KEY_WALLPAPER_PAN_X, WallpaperFramingMath.clampPanX(panX))
+            .apply()
+    }
+
+    fun isWallpaperParallaxEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(
+            KEY_WALLPAPER_PARALLAX_ENABLED,
+            WallpaperFramingMath.DEFAULT_PARALLAX_ENABLED
+        )
+
+    fun setWallpaperParallaxEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_WALLPAPER_PARALLAX_ENABLED, enabled).apply()
+    }
+
+    fun isDepthClockEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(
+            KEY_DEPTH_CLOCK_ENABLED,
+            LiquidGlassClockSpec.DEFAULT_DEPTH_CLOCK_ENABLED
+        )
+
+    fun setDepthClockEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DEPTH_CLOCK_ENABLED, enabled).apply()
+    }
+
+    fun getDepthClockY(context: Context): Float =
+        LiquidGlassClockSpec.clampDepthClockY(
+            prefs(context).getFloat(
+                KEY_DEPTH_CLOCK_Y,
+                LiquidGlassClockSpec.DEFAULT_DEPTH_CLOCK_Y
+            )
+        )
+
+    fun setDepthClockY(context: Context, y: Float) {
+        prefs(context).edit()
+            .putFloat(KEY_DEPTH_CLOCK_Y, LiquidGlassClockSpec.clampDepthClockY(y))
+            .apply()
     }
 
     // --- Weather City & Cache (Open-Meteo) ---
@@ -160,19 +260,80 @@ object DoomPrefs {
         prefs(context).edit().putInt(KEY_PHOTO_INDEX, index).apply()
     }
 
-    // --- Gemini Local Manual Quota Counter ---
-
-    fun getGeminiUsedCount(context: Context): Int =
-        prefs(context).getInt(KEY_GEMINI_USED, 0)
-
-    fun getGeminiDailyLimit(context: Context): Int =
-        prefs(context).getInt(KEY_GEMINI_LIMIT, 50)
-
-    fun setGeminiUsedCount(context: Context, count: Int) {
-        prefs(context).edit().putInt(KEY_GEMINI_USED, count.coerceAtLeast(0)).apply()
+    fun photoWidgetStore(context: Context): PhotoWidgetKeyValueStore {
+        val sp = prefs(context)
+        return object : PhotoWidgetKeyValueStore {
+            override fun contains(key: String): Boolean = sp.contains(key)
+            override fun getInt(key: String, defaultValue: Int): Int = sp.getInt(key, defaultValue)
+            override fun putInt(key: String, value: Int) {
+                sp.edit().putInt(key, value).apply()
+            }
+            override fun getBoolean(key: String, defaultValue: Boolean): Boolean = sp.getBoolean(key, defaultValue)
+            override fun putBoolean(key: String, value: Boolean) {
+                sp.edit().putBoolean(key, value).apply()
+            }
+            override fun remove(key: String) {
+                sp.edit().remove(key).apply()
+            }
+        }
     }
 
-    // --- Custom Icon Package Bindings ---
+    fun getWidgetPhotoIndex(context: Context, appWidgetId: Int, poolSize: Int): Int =
+        PhotoWidgetState.resolvePhotoIndex(
+            store = photoWidgetStore(context),
+            appWidgetId = appWidgetId,
+            legacyGlobalIndex = getCurrentPhotoIndex(context),
+            poolSize = poolSize
+        )
+
+    fun setWidgetPhotoIndex(context: Context, appWidgetId: Int, index: Int, poolSize: Int) {
+        PhotoWidgetState.setPhotoIndex(
+            store = photoWidgetStore(context),
+            appWidgetId = appWidgetId,
+            index = index,
+            poolSize = poolSize
+        )
+    }
+
+    fun isWidgetPhotoLocked(context: Context, appWidgetId: Int): Boolean =
+        PhotoWidgetState.isPhotoLocked(photoWidgetStore(context), appWidgetId)
+
+    fun setWidgetPhotoLocked(context: Context, appWidgetId: Int, locked: Boolean) {
+        PhotoWidgetState.setPhotoLocked(photoWidgetStore(context), appWidgetId, locked)
+    }
+
+    fun cycleWidgetPhoto(context: Context, appWidgetId: Int, poolSize: Int): Boolean =
+        PhotoWidgetState.cycleWidgetPhoto(
+            store = photoWidgetStore(context),
+            appWidgetId = appWidgetId,
+            legacyGlobalIndex = getCurrentPhotoIndex(context),
+            poolSize = poolSize
+        )
+
+    fun clearWidgetPhotoPrefs(context: Context, appWidgetIds: IntArray) {
+        if (appWidgetIds.isEmpty()) return
+        val editor = prefs(context).edit()
+        for (id in appWidgetIds) {
+            editor.remove(PhotoWidgetState.photoIndexKey(id))
+            editor.remove(PhotoWidgetState.photoLockedKey(id))
+        }
+        editor.apply()
+    }
+
+    // --- Custom Icon Package Bindings & Icon Style ---
+
+    fun getIconStyle(context: Context): String {
+        val stored = prefs(context).getString(KEY_ICON_STYLE, ICON_STYLE_FAITHFUL)
+        return if (stored == ICON_STYLE_CLASSIC) ICON_STYLE_CLASSIC else ICON_STYLE_FAITHFUL
+    }
+
+    fun setIconStyle(context: Context, style: String) {
+        val normalized = if (style == ICON_STYLE_CLASSIC) ICON_STYLE_CLASSIC else ICON_STYLE_FAITHFUL
+        prefs(context).edit().putString(KEY_ICON_STYLE, normalized).apply()
+    }
+
+    fun isFaithfulIconStyle(context: Context): Boolean =
+        getIconStyle(context) == ICON_STYLE_FAITHFUL
 
     fun getCustomIconPackage(context: Context, iconId: String): String? =
         prefs(context).getString("icon_pkg_override_$iconId", null)

@@ -139,6 +139,32 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
+        <!-- Honest 100% Reversible Shortcuts Info Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_liquid_glass_hero"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/reversibility_title"
+                android:textColor="@color/doom_emerald_vivid"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/reversibility_body_full"
+                android:textColor="@color/doom_text_primary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
         <!-- 2 HyperOS Troubleshooting Tips -->
         <TextView
             android:layout_width="wrap_content"

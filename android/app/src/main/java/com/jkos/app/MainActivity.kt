@@ -1,14 +1,24 @@
 package com.jkos.app
 
 import android.animation.AnimatorSet
+import android.app.PendingIntent
 import android.app.WallpaperManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
 import android.widget.HorizontalScrollView
@@ -26,13 +36,25 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.jkos.app.data.DoomPrefs
+import com.jkos.app.data.GalleryExportSpec
+import com.jkos.app.data.GalleryExporter
 import com.jkos.app.data.OpenMeteoClient
+import com.jkos.app.data.PhotoWidgetState
 import com.jkos.app.data.WidgetStateHelper
 import com.jkos.app.databinding.ActivityMainBinding
+import com.jkos.app.databinding.ItemGalleryExportThumbBinding
+import com.jkos.app.databinding.ItemPhotoPickerThumbBinding
+import com.jkos.app.databinding.ItemPlacedPhotoWidgetBinding
+import com.jkos.app.databinding.ItemWallpaperThumbBinding
+import com.jkos.app.icons.BatchPinMode
+import com.jkos.app.icons.BatchPinQueue
+import com.jkos.app.icons.BatchPinSession
 import com.jkos.app.icons.DoomIconEntry
+import com.jkos.app.icons.FaithfulIconRenderer
 import com.jkos.app.icons.IconGalleryAdapter
 import com.jkos.app.icons.IconRegistry
 import com.jkos.app.icons.IconUiItem
@@ -42,6 +64,12 @@ import com.jkos.app.theme.ThemePack
 import com.jkos.app.ui.UiMotion
 import com.jkos.app.wallpaper.DoomLiveWallpaperService
 import com.jkos.app.wallpaper.WallpaperBitmapHelper
+import com.jkos.app.wallpaper.WallpaperCatalog
+import com.jkos.app.wallpaper.WallpaperFramingMath
+import com.jkos.app.widget.BatteryRuneRenderer
+import com.jkos.app.widget.ClockWidgetProvider
+import com.jkos.app.widget.LiquidGlassClockRenderer
+import com.jkos.app.widget.LiquidGlassClockSpec
 import com.jkos.app.widget.PhotoWidgetProvider
 import com.jkos.app.widget.WeatherWidgetProvider
 import kotlinx.coroutines.CoroutineScope
@@ -52,12 +80,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
- * jkOS v1.0.0 — Privacy-First, Multi-Theme Liquid Glass Companion App.
- * - Multi-theme engine (`doom_emerald` + `phantom_violet`) with 1-tap switching across UI, wallpaper, and widgets.
- * - Smart auto-detection of installed apps (`Installées` active by default vs `Toutes`, zero extra permissions).
- * - 4 focused tabs (`Accueil`, `Icônes`, `Widgets`, `Guide`), animated aurora backdrop, zero API keys.
+ * jkOS v2.0.0 — Privacy-First, Multi-Theme AMOLED & Liquid Glass Companion App.
+ *
+ * - Multi-theme engine (`doom_emerald` + `phantom_violet`) with 1-tap switching across UI, live
+ *   wallpaper, clear-glass icons, and widgets.
+ * - Full Doom v2.0 cape-wind + Lock-Screen Depth Clock + portrait 20:9 framing controls.
+ * - Smart auto-detection of installed apps (`Installées` default ON vs `Toutes`), Fidèles/Classiques
+ *   clear-glass icon styles, and sequential batch pinning (`Tout épingler`).
+ * - Per-widget independent Photo controls with `Image fixe` mode, 24 curated MCU & vector visuals
+ *   with 1-tap Gallery Export (`Pictures/jkOS/`), sculpted Liquid Glass Clock, Glowing Rune Battery,
+ *   and resizable Open-Meteo Weather pill.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -66,6 +101,13 @@ class MainActivity : AppCompatActivity() {
         private const val TAB_ICONS = 1
         private const val TAB_WIDGETS = 2
         private const val TAB_GUIDE = 3
+
+        private const val ID_VIOLET_BUILTIN = "phantom_violet_builtin"
+
+        private const val ACTION_BATCH_PIN_CONFIRMED = "com.jkos.app.internal.BATCH_PIN_CONFIRMED"
+        private const val EXTRA_BATCH_ENTRY_ID = "batch_entry_id"
+        private const val EXTRA_BATCH_TOKEN = "batch_token"
+        private const val BATCH_AUTO_ADVANCE_DELAY_MS = 380L
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -79,11 +121,56 @@ class MainActivity : AppCompatActivity() {
     private var searchQuery: String = ""
     private var ctaAuraAnimator: AnimatorSet? = null
 
+    private var heroPreviewBitmap: Bitmap? = null
+    private val heroPreviewMatrix = Matrix()
+    private val thumbBindings = LinkedHashMap<String, ItemWallpaperThumbBinding>()
+
+    private var batchSession: BatchPinSession? = null
+    private var batchSessionToken: Long = 0L
+    private val batchHandler = Handler(Looper.getMainLooper())
+    private var pendingAutoAdvanceRunnable: Runnable? = null
+    private var batchPinReceiverRegistered = false
+
+    private val batchPinReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != ACTION_BATCH_PIN_CONFIRMED) return
+            val token = intent.getLongExtra(EXTRA_BATCH_TOKEN, -1L)
+            val entryId = intent.getStringExtra(EXTRA_BATCH_ENTRY_ID) ?: return
+            if (token != batchSessionToken) return
+
+            val session = batchSession ?: return
+            if (!session.matchesCurrent(entryId)) return
+
+            cancelPendingBatchAdvance()
+            val next = session.markPinnedAndAdvance()
+            if (next == null) {
+                finishBatchPin(stoppedByUser = false)
+            } else {
+                renderBatchProgressUi(session)
+                val runnable = Runnable {
+                    if (batchSession === session && session.isActive) {
+                        requestCurrentBatchItem(session)
+                    }
+                }
+                pendingAutoAdvanceRunnable = runnable
+                batchHandler.postDelayed(runnable, BATCH_AUTO_ADVANCE_DELAY_MS)
+            }
+        }
+    }
+
     private val photoPickerLauncher = registerForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(10)
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             importPickedPhotos(uris)
+        }
+    }
+
+    private val customWallpaperPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            importCustomWallpaper(uri)
         }
     }
 
@@ -99,6 +186,7 @@ class MainActivity : AppCompatActivity() {
 
         activeTheme = ThemeEngine.getActiveTheme(this)
 
+        registerBatchPinReceiver()
         applyEdgeToEdgeInsets()
         setupFloatingBottomNav()
         setupHomeTab()
@@ -119,6 +207,7 @@ class MainActivity : AppCompatActivity() {
         refreshIconList()
         refreshPhotosPreviewAndSummary()
         refreshCurrentWeatherCityLabel()
+        ClockWidgetProvider.refreshIfMinuteChanged(this)
     }
 
     override fun onPause() {
@@ -129,8 +218,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        cancelPendingBatchAdvance()
+        unregisterBatchPinReceiver()
+        recycleHeroPreviewBitmap()
         uiScope.cancel()
         super.onDestroy()
+    }
+
+    private fun registerBatchPinReceiver() {
+        if (batchPinReceiverRegistered) return
+        try {
+            ContextCompat.registerReceiver(
+                this,
+                batchPinReceiver,
+                IntentFilter(ACTION_BATCH_PIN_CONFIRMED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            batchPinReceiverRegistered = true
+        } catch (_: Exception) {
+            batchPinReceiverRegistered = false
+        }
+    }
+
+    private fun unregisterBatchPinReceiver() {
+        if (!batchPinReceiverRegistered) return
+        try {
+            unregisterReceiver(batchPinReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Already unregistered
+        }
+        batchPinReceiverRegistered = false
     }
 
     // --- Edge-to-Edge Insets ---
@@ -175,8 +292,18 @@ class MainActivity : AppCompatActivity() {
     private fun applyThemeToUi(theme: ThemePack, showToast: Boolean) {
         activeTheme = theme
 
-        val accentVivid = ThemeEngine.parseColorSafe(theme.accentVividHex, ContextCompat.getColor(this, R.color.doom_emerald_vivid))
-        val onAccent = ThemeEngine.parseColorSafe(theme.onAccentHex, ContextCompat.getColor(this, R.color.doom_on_emerald))
+        val isViolet = ThemeEngine.isVioletTheme(theme)
+        val accentVivid = ThemeEngine.parseColorSafe(
+            theme.accentVividHex,
+            ContextCompat.getColor(this, R.color.doom_emerald_vivid)
+        )
+        val onAccent = ThemeEngine.parseColorSafe(
+            theme.onAccentHex,
+            ContextCompat.getColor(this, R.color.doom_on_emerald)
+        )
+        val trackTint = if (isViolet) Color.parseColor("#2A113B") else ContextCompat.getColor(this, R.color.doom_emerald_dark_tint)
+        val accentList = ColorStateList.valueOf(accentVivid)
+        val trackList = ColorStateList.valueOf(trackTint)
 
         // 1. Animated Liquid Glass aurora backdrop
         binding.liquidBackdrop.applyTheme(theme)
@@ -185,20 +312,27 @@ class MainActivity : AppCompatActivity() {
         binding.navActiveIndicator.setBackgroundResource(theme.navIndicatorRes)
         updateNavTintColors(activeTab)
 
-        // 3. Accueil theme selector highlight + Hero preview + CTA
+        // 3. Accueil theme selector highlight + Hero preview + Framing controls
         val home = binding.tabHome
-        val isDoom = theme.id == ThemeEngine.THEME_DOOM_EMERALD
         home.cardThemeDoom.setBackgroundResource(
-            if (isDoom) R.drawable.bg_liquid_nav_indicator else R.drawable.bg_liquid_icon_tile
+            if (!isViolet) R.drawable.bg_liquid_nav_indicator else R.drawable.bg_liquid_icon_tile
         )
         home.cardThemeViolet.setBackgroundResource(
-            if (!isDoom) R.drawable.bg_violet_nav_indicator else R.drawable.bg_liquid_icon_tile
+            if (isViolet) R.drawable.bg_violet_nav_indicator else R.drawable.bg_liquid_icon_tile
         )
 
+        home.frameHeroPreviewBorder.setBackgroundResource(
+            if (isViolet) R.drawable.bg_wallpaper_thumb_selected_violet else R.drawable.bg_wallpaper_thumb_selected
+        )
         home.txtThemeSelectorTitle.setTextColor(accentVivid)
         home.txtHeroKicker.text = theme.heroKicker
         home.txtHeroKicker.setTextColor(accentVivid)
         home.txtHeroTitle.text = theme.heroTitle
+        home.txtHeroFramingBadge.setTextColor(accentVivid)
+        home.txtWallpaperSectionTitle.setTextColor(accentVivid)
+        home.txtPanValue.setTextColor(accentVivid)
+        home.txtZoomValue.setTextColor(accentVivid)
+        home.txtDepthClockYValue.setTextColor(accentVivid)
         home.txtStepsTitle.setTextColor(accentVivid)
 
         home.viewCtaAura.setBackgroundResource(theme.ctaAuraRes)
@@ -206,42 +340,132 @@ class MainActivity : AppCompatActivity() {
         home.btnApplyLiveWallpaper.setTextColor(onAccent)
         home.btnApplyStaticWallpaper.setBackgroundResource(theme.pillOutlineRes)
         home.btnApplyStaticWallpaper.setTextColor(accentVivid)
+        home.btnPickCustomWallpaper.setBackgroundResource(theme.pillOutlineRes)
+        home.btnPickCustomWallpaper.setTextColor(accentVivid)
+        home.btnCenterPan.setBackgroundResource(theme.pillOutlineRes)
+        home.btnCenterPan.setTextColor(accentVivid)
+        home.btnResetZoom.setBackgroundResource(theme.pillOutlineRes)
+        home.btnResetZoom.setTextColor(accentVivid)
 
-        // 4. Widgets & Icons primary buttons
-        binding.tabWidgets.btnPickPhotos.setBackgroundResource(theme.ctaBgRes)
-        binding.tabWidgets.btnPickPhotos.setTextColor(onAccent)
-        binding.tabWidgets.btnSaveCity.setBackgroundResource(theme.ctaBgRes)
-        binding.tabWidgets.btnSaveCity.setTextColor(onAccent)
-        binding.tabIcons.btnSwitchToAllIcons.setBackgroundResource(theme.ctaBgRes)
-        binding.tabIcons.btnSwitchToAllIcons.setTextColor(onAccent)
+        listOf(
+            home.switchWallpaperAnimation,
+            home.switchWallpaperParallax,
+            home.switchDepthClock
+        ).forEach { sw ->
+            sw.thumbTintList = accentList
+            sw.trackTintList = trackList
+        }
+        listOf(
+            home.sliderWallpaperPan,
+            home.sliderWallpaperZoom,
+            home.sliderDepthClockY
+        ).forEach { slider ->
+            slider.thumbTintList = accentList
+            slider.trackActiveTintList = accentList
+            slider.trackInactiveTintList = trackList
+        }
+
+        // Depth Clock is specific to Doom's hooded cutout (`doom_user_custom_fg.png`)
+        home.containerDepthClockSection.visibility = if (isViolet) View.GONE else View.VISIBLE
 
         updateIntensityPills(DoomPrefs.getAnimationIntensity(this))
+        buildWallpaperThumbnailStrip()
+        refreshHeroWallpaperMetadata()
+        loadHeroWallpaperPreview()
+
+        // 4. Icons tab theme styling
+        val iconsTab = binding.tabIcons
+        iconsTab.btnBatchPinFolder.setBackgroundResource(theme.ctaBgRes)
+        iconsTab.btnBatchPinFolder.setTextColor(onAccent)
+        iconsTab.btnBatchPinAll.setBackgroundResource(theme.pillOutlineRes)
+        iconsTab.btnBatchPinAll.setTextColor(accentVivid)
+        iconsTab.btnBatchNext.setBackgroundResource(theme.ctaBgRes)
+        iconsTab.btnBatchNext.setTextColor(onAccent)
+        iconsTab.btnBatchSkip.setBackgroundResource(theme.pillOutlineRes)
+        iconsTab.btnBatchSkip.setTextColor(accentVivid)
+        iconsTab.txtBatchTitle.setTextColor(accentVivid)
+        iconsTab.txtReversibilityTitle.setTextColor(accentVivid)
+        iconsTab.btnSwitchToAllIcons.setBackgroundResource(theme.ctaBgRes)
+        iconsTab.btnSwitchToAllIcons.setTextColor(onAccent)
+
+        applyThemeToIconChips()
         updateInstalledModePills()
         if (::iconAdapter.isInitialized) {
             iconAdapter.setActiveTheme(theme)
         }
+        batchSession?.let { renderBatchProgressUi(it) }
 
-        // Reload Hero wallpaper preview asynchronously for the active theme
-        uiScope.launch {
-            val preview = withContext(Dispatchers.IO) {
-                WallpaperBitmapHelper.loadCenterCroppedDrawable(
-                    context = applicationContext,
-                    drawableRes = theme.wallpaperDrawableRes,
-                    targetWidth = 760,
-                    targetHeight = 500,
-                    horizontalFocusBias = theme.wallpaperFocusBias
-                )
-            }
-            home.imgHeroWallpaperPreview.setImageBitmap(preview)
-        }
+        // 5. Widgets tab theme styling
+        val w = binding.tabWidgets
+        w.bannerWidgetsPinch.setBackgroundResource(theme.pillOutlineRes)
+        w.bannerWidgetsPinch.setTextColor(accentVivid)
+        w.txtPhotosSummary.setTextColor(accentVivid)
+        w.btnPickPhotos.setBackgroundResource(theme.ctaBgRes)
+        w.btnPickPhotos.setTextColor(onAccent)
+        w.btnCyclePhoto.setBackgroundResource(theme.pillOutlineRes)
+        w.btnCyclePhoto.setTextColor(accentVivid)
+        w.switchBuiltinVisuals.thumbTintList = accentList
+        w.switchBuiltinVisuals.trackTintList = trackList
+        w.btnGallerySaveAll.setBackgroundResource(theme.ctaBgRes)
+        w.btnGallerySaveAll.setTextColor(onAccent)
+        w.txtGalleryExportStatus.setTextColor(accentVivid)
+        w.previewWeatherPill.setBackgroundResource(theme.widgetFrameRes)
+        w.txtWeatherCurrentCity.setTextColor(accentVivid)
+        w.txtWeatherStatus.setTextColor(accentVivid)
+        w.btnSaveCity.setBackgroundResource(theme.ctaBgRes)
+        w.btnSaveCity.setTextColor(onAccent)
+
+        refreshClockAndBatteryWidgetPreviews()
+        refreshPlacedPhotoWidgets()
 
         if (showToast) {
-            val toastMsg = if (theme.id == ThemeEngine.THEME_PHANTOM_VIOLET) {
+            val toastMsg = if (isViolet) {
                 getString(R.string.theme_switched_violet_hint)
             } else {
                 getString(R.string.theme_switched_emerald_hint)
             }
             Toast.makeText(this, toastMsg, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun applyThemeToIconChips() {
+        val iconsTab = binding.tabIcons
+        val accentVivid = ThemeEngine.parseColorSafe(
+            activeTheme.accentVividHex,
+            ContextCompat.getColor(this, R.color.doom_emerald_vivid)
+        )
+        val onAccent = ThemeEngine.parseColorSafe(
+            activeTheme.onAccentHex,
+            ContextCompat.getColor(this, R.color.doom_on_emerald)
+        )
+        val glassSurface = ContextCompat.getColor(this, R.color.doom_glass_tile)
+        val textPrimary = ContextCompat.getColor(this, R.color.doom_text_primary)
+        val strokeColor = ColorStateList.valueOf(
+            if (ThemeEngine.isVioletTheme(activeTheme)) Color.parseColor("#55A855F7")
+            else ContextCompat.getColor(this, R.color.doom_glass_rim)
+        )
+
+        val chipBgStates = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(accentVivid, glassSurface)
+        )
+        val chipTextStates = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(onAccent, textPrimary)
+        )
+
+        listOf(iconsTab.chipStyleFaithful, iconsTab.chipStyleClassic).forEach { chip ->
+            chip.chipBackgroundColor = chipBgStates
+            chip.setTextColor(chipTextStates)
+            chip.chipStrokeWidth = 2f
+            chip.chipStrokeColor = strokeColor
+            chip.shapeAppearanceModel = chip.shapeAppearanceModel.withCornerSize(48f)
+        }
+        for (i in 0 until iconsTab.chipGroupFolders.childCount) {
+            val child = iconsTab.chipGroupFolders.getChildAt(i) as? Chip ?: continue
+            child.chipBackgroundColor = chipBgStates
+            child.setTextColor(chipTextStates)
+            child.chipStrokeColor = strokeColor
         }
     }
 
@@ -297,8 +521,11 @@ class MainActivity : AppCompatActivity() {
         if (tabIndex == TAB_WIDGETS) {
             refreshPhotosPreviewAndSummary()
             refreshCurrentWeatherCityLabel()
+            refreshClockAndBatteryWidgetPreviews()
         } else if (tabIndex == TAB_ICONS) {
             refreshIconList()
+        } else if (tabIndex == TAB_HOME) {
+            binding.tabHome.imgHeroWallpaperPreview.post { applyHeroPreviewMatrix() }
         }
     }
 
@@ -348,10 +575,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // --- Tab 1: Accueil (Theme Selector + Wallpaper Hero + Compact Controls + 3-Step Jump) ---
+    // --- Tab 1: Accueil (Theme Selector + Wallpaper Hero + Live Framing Switcher + 3-Step Jump) ---
 
     private fun setupHomeTab() {
         val home = binding.tabHome
+
+        home.imgHeroWallpaperPreview.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyHeroPreviewMatrix()
+        }
 
         UiMotion.attachSpringPress(home.cardThemeDoom, 0.96f)
         UiMotion.attachSpringPress(home.cardThemeViolet, 0.96f)
@@ -359,6 +590,9 @@ class MainActivity : AppCompatActivity() {
         UiMotion.attachSpringPress(home.btnApplyStaticWallpaper, 0.94f)
         UiMotion.attachSpringPress(home.btnIntensityEco, 0.94f)
         UiMotion.attachSpringPress(home.btnIntensityNormal, 0.94f)
+        UiMotion.attachSpringPress(home.btnPickCustomWallpaper, 0.94f)
+        UiMotion.attachSpringPress(home.btnCenterPan, 0.93f)
+        UiMotion.attachSpringPress(home.btnResetZoom, 0.93f)
         UiMotion.attachSpringPress(home.rowStepWallpaper, 0.97f)
         UiMotion.attachSpringPress(home.rowStepIcons, 0.97f)
         UiMotion.attachSpringPress(home.rowStepWidgets, 0.97f)
@@ -394,15 +628,320 @@ class MainActivity : AppCompatActivity() {
             updateIntensityPills(DoomPrefs.INTENSITY_NORMAL)
         }
 
+        home.btnPickCustomWallpaper.setOnClickListener {
+            customWallpaperPickerLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }
+
+        val initialPanPercent = WallpaperFramingMath.panFloatToPercent(DoomPrefs.getWallpaperPanX(this))
+        val initialZoomPercent = WallpaperFramingMath.zoomFloatToPercent(DoomPrefs.getWallpaperZoom(this))
+
+        home.sliderWallpaperPan.value = initialPanPercent.toFloat()
+        home.sliderWallpaperZoom.value = initialZoomPercent.toFloat()
+        home.switchWallpaperParallax.isChecked = DoomPrefs.isWallpaperParallaxEnabled(this)
+
+        updateFramingReadouts(initialPanPercent, initialZoomPercent)
+
+        home.sliderWallpaperPan.addOnChangeListener { _, value, _ ->
+            val pct = value.roundToInt().coerceIn(0, 100)
+            DoomPrefs.setWallpaperPanX(this, WallpaperFramingMath.panPercentToFloat(pct))
+            updateFramingReadouts(pct, home.sliderWallpaperZoom.value.roundToInt())
+            applyHeroPreviewMatrix()
+        }
+
+        home.btnCenterPan.setOnClickListener {
+            home.sliderWallpaperPan.value = 50f
+            DoomPrefs.setWallpaperPanX(this, WallpaperFramingMath.DEFAULT_PAN_X)
+            updateFramingReadouts(50, home.sliderWallpaperZoom.value.roundToInt())
+            applyHeroPreviewMatrix()
+        }
+
+        home.sliderWallpaperZoom.addOnChangeListener { _, value, _ ->
+            val pct = value.roundToInt().coerceIn(100, 135)
+            DoomPrefs.setWallpaperZoom(this, WallpaperFramingMath.zoomPercentToFloat(pct))
+            updateFramingReadouts(home.sliderWallpaperPan.value.roundToInt(), pct)
+            applyHeroPreviewMatrix()
+        }
+
+        home.btnResetZoom.setOnClickListener {
+            home.sliderWallpaperZoom.value = 100f
+            DoomPrefs.setWallpaperZoom(this, WallpaperFramingMath.DEFAULT_ZOOM)
+            updateFramingReadouts(home.sliderWallpaperPan.value.roundToInt(), 100)
+            applyHeroPreviewMatrix()
+        }
+
+        home.switchWallpaperParallax.setOnCheckedChangeListener { _, isChecked ->
+            DoomPrefs.setWallpaperParallaxEnabled(this, isChecked)
+        }
+
+        // Lock-Screen Depth Clock controls (ON by default on doom_user_custom)
+        val initialDepthClock = DoomPrefs.isDepthClockEnabled(this)
+        val initialDepthYPct = LiquidGlassClockSpec.depthClockYToPercent(DoomPrefs.getDepthClockY(this))
+        home.switchDepthClock.isChecked = initialDepthClock
+        home.containerDepthClockY.visibility = if (initialDepthClock) View.VISIBLE else View.GONE
+        home.sliderDepthClockY.value = initialDepthYPct.toFloat()
+        home.txtDepthClockYValue.text = getString(R.string.wallpaper_percent_format, initialDepthYPct)
+
+        home.switchDepthClock.setOnCheckedChangeListener { _, isChecked ->
+            DoomPrefs.setDepthClockEnabled(this, isChecked)
+            home.containerDepthClockY.visibility = if (isChecked) View.VISIBLE else View.GONE
+        }
+        home.sliderDepthClockY.addOnChangeListener { _, value, _ ->
+            val pct = value.roundToInt().coerceIn(13, 28)
+            DoomPrefs.setDepthClockY(this, LiquidGlassClockSpec.depthClockPercentToY(pct))
+            home.txtDepthClockYValue.text = getString(R.string.wallpaper_percent_format, pct)
+        }
+
         home.rowStepWallpaper.setOnClickListener { launchLiveWallpaperPicker() }
         home.rowStepIcons.setOnClickListener { selectTab(TAB_ICONS, animate = true) }
         home.rowStepWidgets.setOnClickListener { selectTab(TAB_WIDGETS, animate = true) }
     }
 
+    private fun buildWallpaperThumbnailStrip() {
+        val container = binding.tabHome.containerWallpaperThumbs
+        container.removeAllViews()
+        thumbBindings.clear()
+        val inflater = LayoutInflater.from(this)
+        val isViolet = ThemeEngine.isVioletTheme(activeTheme)
+
+        if (isViolet) {
+            val violetThumb = ItemWallpaperThumbBinding.inflate(inflater, container, false)
+            violetThumb.txtWallpaperThumbLabel.text = getString(R.string.wallpaper_violet_label)
+            UiMotion.attachSpringPress(violetThumb.thumbRoot, 0.94f)
+            violetThumb.thumbRoot.setOnClickListener {
+                DoomPrefs.setWallpaperChoice(this, WallpaperCatalog.DEFAULT_WALLPAPER_ID)
+                updateSelectedWallpaperHighlight()
+                refreshHeroWallpaperMetadata()
+                loadHeroWallpaperPreview()
+            }
+            container.addView(violetThumb.root)
+            thumbBindings[ID_VIOLET_BUILTIN] = violetThumb
+
+            uiScope.launch {
+                val bmp = withContext(Dispatchers.IO) {
+                    WallpaperBitmapHelper.loadFramedDrawable(
+                        context = applicationContext,
+                        drawableRes = R.drawable.phantom_wallpaper_main,
+                        targetWidth = 144,
+                        targetHeight = 204
+                    )
+                }
+                if (!isDestroyed && !isFinishing) {
+                    violetThumb.imgWallpaperThumb.setImageBitmap(bmp)
+                }
+            }
+        } else {
+            WallpaperCatalog.builtInWallpapers.forEach { option ->
+                val thumbBinding = ItemWallpaperThumbBinding.inflate(inflater, container, false)
+                thumbBinding.txtWallpaperThumbLabel.text = option.label
+                UiMotion.attachSpringPress(thumbBinding.thumbRoot, 0.94f)
+                thumbBinding.thumbRoot.setOnClickListener {
+                    DoomPrefs.setWallpaperChoice(this, option.id)
+                    updateSelectedWallpaperHighlight()
+                    refreshHeroWallpaperMetadata()
+                    loadHeroWallpaperPreview()
+                }
+                container.addView(thumbBinding.root)
+                thumbBindings[option.id] = thumbBinding
+
+                uiScope.launch {
+                    val bmp = withContext(Dispatchers.IO) {
+                        WallpaperBitmapHelper.loadFramedDrawable(
+                            context = applicationContext,
+                            drawableRes = option.drawableRes,
+                            targetWidth = 144,
+                            targetHeight = 204
+                        )
+                    }
+                    if (!isDestroyed && !isFinishing) {
+                        thumbBinding.imgWallpaperThumb.setImageBitmap(bmp)
+                    }
+                }
+            }
+        }
+
+        // Custom user gallery wallpaper tile
+        val customBinding = ItemWallpaperThumbBinding.inflate(inflater, container, false)
+        customBinding.txtWallpaperThumbLabel.text = getString(R.string.wallpaper_custom_label)
+        UiMotion.attachSpringPress(customBinding.thumbRoot, 0.94f)
+        customBinding.thumbRoot.setOnClickListener {
+            val customPath = DoomPrefs.getCustomWallpaperPath(this)
+            if (customPath != null && File(customPath).isFile) {
+                DoomPrefs.setWallpaperChoice(this, WallpaperCatalog.ID_CUSTOM)
+                updateSelectedWallpaperHighlight()
+                refreshHeroWallpaperMetadata()
+                loadHeroWallpaperPreview()
+            } else {
+                customWallpaperPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }
+        }
+        container.addView(customBinding.root)
+        thumbBindings[WallpaperCatalog.ID_CUSTOM] = customBinding
+
+        refreshCustomWallpaperThumb()
+        updateSelectedWallpaperHighlight()
+    }
+
+    private fun refreshCustomWallpaperThumb() {
+        val customBinding = thumbBindings[WallpaperCatalog.ID_CUSTOM] ?: return
+        val customPath = DoomPrefs.getCustomWallpaperPath(this)
+        uiScope.launch {
+            val bmp = withContext(Dispatchers.IO) {
+                if (!customPath.isNullOrBlank()) {
+                    WallpaperBitmapHelper.loadFramedFile(
+                        context = applicationContext,
+                        path = customPath,
+                        targetWidth = 144,
+                        targetHeight = 204
+                    )
+                } else {
+                    null
+                }
+            }
+            if (!isDestroyed && !isFinishing) {
+                if (bmp != null) {
+                    customBinding.imgWallpaperThumb.setImageBitmap(bmp)
+                } else {
+                    customBinding.imgWallpaperThumb.setImageResource(R.drawable.ic_doom_gallery)
+                }
+            }
+        }
+    }
+
+    private fun updateSelectedWallpaperHighlight() {
+        val isViolet = ThemeEngine.isVioletTheme(activeTheme)
+        val rawChoice = DoomPrefs.getWallpaperChoice(this)
+        val activeKey = if (isViolet && rawChoice != WallpaperCatalog.ID_CUSTOM) {
+            ID_VIOLET_BUILTIN
+        } else {
+            rawChoice
+        }
+        val activeColor = ThemeEngine.parseColorSafe(
+            activeTheme.accentVividHex,
+            ContextCompat.getColor(this, R.color.doom_emerald_vivid)
+        )
+        val idleColor = ContextCompat.getColor(this, R.color.doom_text_primary)
+        val selectedBg = if (isViolet) {
+            R.drawable.bg_wallpaper_thumb_selected_violet
+        } else {
+            R.drawable.bg_wallpaper_thumb_selected
+        }
+
+        thumbBindings.forEach { (id, itemBinding) ->
+            val selected = id == activeKey
+            itemBinding.thumbRoot.setBackgroundResource(
+                if (selected) selectedBg else R.drawable.bg_wallpaper_thumb_idle
+            )
+            itemBinding.txtWallpaperThumbLabel.setTextColor(if (selected) activeColor else idleColor)
+        }
+    }
+
+    private fun refreshHeroWallpaperMetadata() {
+        val choice = DoomPrefs.getWallpaperChoice(this)
+        binding.tabHome.txtHeroSubtitle.text = if (ThemeEngine.isVioletTheme(activeTheme) && choice != WallpaperCatalog.ID_CUSTOM) {
+            getString(R.string.wallpaper_violet_subtitle)
+        } else {
+            WallpaperCatalog.resolveSubtitle(choice)
+        }
+    }
+
+    private fun updateFramingReadouts(panPercent: Int, zoomPercent: Int) {
+        binding.tabHome.txtPanValue.text = getString(R.string.wallpaper_percent_format, panPercent)
+        binding.tabHome.txtZoomValue.text = getString(R.string.wallpaper_percent_format, zoomPercent)
+        binding.tabHome.txtHeroFramingBadge.text =
+            "Cadrage : $panPercent % • Zoom $zoomPercent %"
+    }
+
+    private fun loadHeroWallpaperPreview() {
+        val choice = DoomPrefs.getWallpaperChoice(this)
+        val customPath = DoomPrefs.getCustomWallpaperPath(this)
+        val isViolet = ThemeEngine.isVioletTheme(activeTheme)
+        val overrideRes = if (isViolet) R.drawable.phantom_wallpaper_main else null
+
+        uiScope.launch {
+            val preview = withContext(Dispatchers.IO) {
+                WallpaperBitmapHelper.loadPreviewBitmap(
+                    context = applicationContext,
+                    choiceId = choice,
+                    customPath = customPath,
+                    maxDim = 1080,
+                    overrideBuiltInDrawableRes = overrideRes
+                )
+            }
+            if (isDestroyed || isFinishing) {
+                if (!preview.isRecycled) preview.recycle()
+                return@launch
+            }
+            val previous = heroPreviewBitmap
+            heroPreviewBitmap = preview
+            binding.tabHome.imgHeroWallpaperPreview.setImageBitmap(preview)
+            applyHeroPreviewMatrix()
+            if (previous != null && previous !== preview && !previous.isRecycled) {
+                previous.recycle()
+            }
+        }
+    }
+
+    private fun applyHeroPreviewMatrix() {
+        val img = binding.tabHome.imgHeroWallpaperPreview
+        val bmp = heroPreviewBitmap ?: return
+        if (bmp.isRecycled || img.width <= 0 || img.height <= 0) return
+
+        val transform = WallpaperFramingMath.computeCropTransform(
+            sourceWidth = bmp.width,
+            sourceHeight = bmp.height,
+            targetWidth = img.width,
+            targetHeight = img.height,
+            zoom = DoomPrefs.getWallpaperZoom(this),
+            panX = DoomPrefs.getWallpaperPanX(this)
+        )
+        heroPreviewMatrix.reset()
+        heroPreviewMatrix.setScale(transform.scale, transform.scale)
+        heroPreviewMatrix.postTranslate(transform.translateX, transform.translateY)
+        img.imageMatrix = heroPreviewMatrix
+    }
+
+    private fun recycleHeroPreviewBitmap() {
+        heroPreviewBitmap?.let {
+            if (!it.isRecycled) it.recycle()
+        }
+        heroPreviewBitmap = null
+    }
+
+    private fun importCustomWallpaper(uri: Uri) {
+        uiScope.launch {
+            val dest = WallpaperBitmapHelper.customWallpaperFile(applicationContext)
+            val saved = withContext(Dispatchers.IO) {
+                WallpaperBitmapHelper.importSanitizedPhoto(
+                    context = applicationContext,
+                    uri = uri,
+                    destFile = dest,
+                    maxDimension = WallpaperBitmapHelper.MAX_WALLPAPER_IMPORT_DIMENSION
+                )
+            }
+            if (saved) {
+                DoomPrefs.setCustomWallpaperPath(this@MainActivity, dest.absolutePath)
+                refreshCustomWallpaperThumb()
+                updateSelectedWallpaperHighlight()
+                refreshHeroWallpaperMetadata()
+                loadHeroWallpaperPreview()
+                Toast.makeText(this@MainActivity, R.string.wallpaper_custom_saved, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this@MainActivity, R.string.wallpaper_custom_error, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun updateIntensityPills(intensity: String) {
         val home = binding.tabHome
         val isNormal = intensity == DoomPrefs.INTENSITY_NORMAL
-        val onAccent = ThemeEngine.parseColorSafe(activeTheme.onAccentHex, ContextCompat.getColor(this, R.color.doom_on_emerald))
+        val onAccent = ThemeEngine.parseColorSafe(
+            activeTheme.onAccentHex,
+            ContextCompat.getColor(this, R.color.doom_on_emerald)
+        )
         val mutedText = ContextCompat.getColor(this, R.color.doom_text_secondary)
 
         if (isNormal) {
@@ -439,19 +978,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyStaticWallpaperAsync() {
         val btn = binding.tabHome.btnApplyStaticWallpaper
-        val themeSnapshot = activeTheme
         btn.isEnabled = false
         btn.alpha = 0.6f
+        val choice = DoomPrefs.getWallpaperChoice(this)
+        val customPath = DoomPrefs.getCustomWallpaperPath(this)
+        val zoom = DoomPrefs.getWallpaperZoom(this)
+        val panX = DoomPrefs.getWallpaperPanX(this)
+        val overrideRes = if (ThemeEngine.isVioletTheme(activeTheme)) R.drawable.phantom_wallpaper_main else null
+
         uiScope.launch {
             val success = withContext(Dispatchers.IO) {
                 try {
                     val metrics = resources.displayMetrics
-                    val bmp = WallpaperBitmapHelper.loadCenterCroppedDrawable(
+                    val bmp = WallpaperBitmapHelper.loadFramedWallpaper(
                         context = applicationContext,
-                        drawableRes = themeSnapshot.wallpaperDrawableRes,
+                        choiceId = choice,
+                        customPath = customPath,
                         targetWidth = metrics.widthPixels.coerceAtLeast(1080),
                         targetHeight = metrics.heightPixels.coerceAtLeast(2400),
-                        horizontalFocusBias = themeSnapshot.wallpaperFocusBias
+                        zoom = zoom,
+                        panX = panX,
+                        overrideBuiltInDrawableRes = overrideRes
                     )
                     WallpaperManager.getInstance(applicationContext).setBitmap(bmp)
                     if (!bmp.isRecycled) bmp.recycle()
@@ -471,11 +1018,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // --- Tab 2: Icônes (Smart Installed Auto-Detection + Search + Folder Chips) ---
+    // --- Tab 2: Icônes (Installed Auto-Detection + Style Chips + Batch Pinning + 3-Col Grid) ---
 
     private fun setupIconsTab() {
         val iconsTab = binding.tabIcons
-        iconAdapter = IconGalleryAdapter(emptyList(), activeTheme) { entry ->
+        val initialFaithful = DoomPrefs.isFaithfulIconStyle(this)
+        iconAdapter = IconGalleryAdapter(
+            items = emptyList(),
+            renderScope = uiScope,
+            useFaithfulStyle = initialFaithful,
+            activeTheme = activeTheme
+        ) { entry ->
             handlePinIcon(entry)
         }
         iconsTab.recyclerIcons.layoutManager = GridLayoutManager(this, 3)
@@ -484,6 +1037,11 @@ class MainActivity : AppCompatActivity() {
         UiMotion.attachSpringPress(iconsTab.btnFilterInstalled, 0.96f)
         UiMotion.attachSpringPress(iconsTab.btnFilterAll, 0.96f)
         UiMotion.attachSpringPress(iconsTab.btnSwitchToAllIcons, 0.95f)
+        UiMotion.attachSpringPress(iconsTab.btnBatchPinFolder, 0.95f)
+        UiMotion.attachSpringPress(iconsTab.btnBatchPinAll, 0.95f)
+        UiMotion.attachSpringPress(iconsTab.btnBatchNext, 0.94f)
+        UiMotion.attachSpringPress(iconsTab.btnBatchSkip, 0.94f)
+        UiMotion.attachSpringPress(iconsTab.btnBatchStop, 0.94f)
 
         iconsTab.btnFilterInstalled.setOnClickListener {
             if (!showInstalledOnly) {
@@ -492,7 +1050,6 @@ class MainActivity : AppCompatActivity() {
                 refreshIconList()
             }
         }
-
         iconsTab.btnFilterAll.setOnClickListener {
             if (showInstalledOnly) {
                 showInstalledOnly = false
@@ -500,7 +1057,6 @@ class MainActivity : AppCompatActivity() {
                 refreshIconList()
             }
         }
-
         iconsTab.btnSwitchToAllIcons.setOnClickListener {
             showInstalledOnly = false
             selectedFolder = null
@@ -512,14 +1068,42 @@ class MainActivity : AppCompatActivity() {
             refreshIconList()
         }
 
+        iconsTab.btnBatchPinFolder.setOnClickListener {
+            startBatchPin(BatchPinMode.FOLDER)
+        }
+        iconsTab.btnBatchPinAll.setOnClickListener {
+            startBatchPin(BatchPinMode.ALL_INSTALLED)
+        }
+        iconsTab.btnBatchNext.setOnClickListener {
+            advanceBatchManually(skip = false)
+        }
+        iconsTab.btnBatchSkip.setOnClickListener {
+            advanceBatchManually(skip = true)
+        }
+        iconsTab.btnBatchStop.setOnClickListener {
+            finishBatchPin(stoppedByUser = true)
+        }
+
         iconsTab.inputIconSearch.doAfterTextChanged { editable ->
             searchQuery = editable?.toString().orEmpty()
             iconsTab.btnClearSearch.visibility = if (searchQuery.isNotEmpty()) View.VISIBLE else View.GONE
             refreshIconList()
         }
-
         iconsTab.btnClearSearch.setOnClickListener {
             iconsTab.inputIconSearch.setText("")
+        }
+
+        iconsTab.chipStyleFaithful.isChecked = initialFaithful
+        iconsTab.chipStyleClassic.isChecked = !initialFaithful
+        iconsTab.chipStyleFaithful.setOnClickListener {
+            DoomPrefs.setIconStyle(this, DoomPrefs.ICON_STYLE_FAITHFUL)
+            iconAdapter.setUseFaithfulStyle(true)
+            batchSession?.let { renderBatchProgressUi(it) }
+        }
+        iconsTab.chipStyleClassic.setOnClickListener {
+            DoomPrefs.setIconStyle(this, DoomPrefs.ICON_STYLE_CLASSIC)
+            iconAdapter.setUseFaithfulStyle(false)
+            batchSession?.let { renderBatchProgressUi(it) }
         }
 
         rebuildFolderChips()
@@ -529,20 +1113,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun rebuildFolderChips() {
         val iconsTab = binding.tabIcons
-        val emerald = ContextCompat.getColor(this, R.color.doom_emerald_vivid)
-        val glassSurface = ContextCompat.getColor(this, R.color.doom_glass_tile)
-        val textPrimary = ContextCompat.getColor(this, R.color.doom_text_primary)
-        val onEmerald = ContextCompat.getColor(this, R.color.doom_on_emerald)
-
-        val chipBgStates = ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(emerald, glassSurface)
-        )
-        val chipTextStates = ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(onEmerald, textPrimary)
-        )
-
         val folderOptions: List<Pair<String?, String>> =
             listOf(null to getString(R.string.icon_filter_all, IconRegistry.entries.size)) +
                 IconRegistry.folders.map { it to it }
@@ -554,10 +1124,7 @@ class MainActivity : AppCompatActivity() {
                 text = label
                 isCheckable = true
                 isChecked = (folderKey == selectedFolder)
-                chipBackgroundColor = chipBgStates
-                setTextColor(chipTextStates)
                 chipStrokeWidth = 2f
-                chipStrokeColor = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.doom_glass_rim))
                 shapeAppearanceModel = shapeAppearanceModel.withCornerSize(48f)
                 setOnClickListener {
                     selectedFolder = folderKey
@@ -570,11 +1137,15 @@ class MainActivity : AppCompatActivity() {
             }
             iconsTab.chipGroupFolders.addView(chip)
         }
+        applyThemeToIconChips()
     }
 
     private fun updateInstalledModePills() {
         val iconsTab = binding.tabIcons
-        val onAccent = ThemeEngine.parseColorSafe(activeTheme.onAccentHex, ContextCompat.getColor(this, R.color.doom_on_emerald))
+        val onAccent = ThemeEngine.parseColorSafe(
+            activeTheme.onAccentHex,
+            ContextCompat.getColor(this, R.color.doom_on_emerald)
+        )
         val mutedText = ContextCompat.getColor(this, R.color.doom_text_secondary)
 
         if (showInstalledOnly) {
@@ -590,14 +1161,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun refreshIconList() {
-        val resolvedById = mutableMapOf<String, String?>()
-        val installedIds = mutableSetOf<String>()
+    private fun resolveAllInstalledPackagesMap(): Map<String, String?> {
+        val map = LinkedHashMap<String, String?>(IconRegistry.entries.size)
         for (entry in IconRegistry.entries) {
-            val pkg = IconRegistry.resolveInstalledPackage(this, entry)
-            resolvedById[entry.id] = pkg
-            if (pkg != null) installedIds += entry.id
+            map[entry.id] = IconRegistry.resolveInstalledPackage(this, entry)
         }
+        return map
+    }
+
+    private fun refreshIconList() {
+        val installedMap = resolveAllInstalledPackagesMap()
+        val installedIds = installedMap.filterValues { it != null }.keys
 
         val iconsTab = binding.tabIcons
         iconsTab.btnFilterInstalled.text = getString(R.string.icons_mode_installed, installedIds.size)
@@ -612,7 +1186,7 @@ class MainActivity : AppCompatActivity() {
         val uiItems = filtered.map { entry ->
             IconUiItem(
                 entry = entry,
-                installedPackage = resolvedById[entry.id]
+                installedPackage = installedMap[entry.id]
             )
         }
         iconAdapter.submitList(uiItems)
@@ -632,6 +1206,161 @@ class MainActivity : AppCompatActivity() {
         } else {
             iconsTab.emptyIconsContainer.visibility = View.GONE
         }
+
+        val folderInstalledCount = BatchPinQueue.buildFolderQueue(
+            entries = IconRegistry.entries,
+            selectedFolder = selectedFolder,
+            installedPackagesByEntryId = installedMap
+        ).size
+        val allInstalledCount = BatchPinQueue.buildAllInstalledQueue(
+            entries = IconRegistry.entries,
+            installedPackagesByEntryId = installedMap
+        ).size
+
+        iconsTab.btnBatchPinFolder.text =
+            getString(R.string.btn_batch_pin_folder, folderInstalledCount)
+        iconsTab.btnBatchPinAll.text =
+            getString(R.string.btn_batch_pin_all, allInstalledCount)
+    }
+
+    private fun startBatchPin(mode: BatchPinMode) {
+        cancelPendingBatchAdvance()
+        val installedMap = resolveAllInstalledPackagesMap()
+        val queue = when (mode) {
+            BatchPinMode.FOLDER -> BatchPinQueue.buildFolderQueue(
+                entries = IconRegistry.entries,
+                selectedFolder = selectedFolder,
+                installedPackagesByEntryId = installedMap
+            )
+            BatchPinMode.ALL_INSTALLED -> BatchPinQueue.buildAllInstalledQueue(
+                entries = IconRegistry.entries,
+                installedPackagesByEntryId = installedMap
+            )
+        }
+
+        if (queue.isEmpty()) {
+            val emptyRes = if (mode == BatchPinMode.FOLDER) {
+                R.string.batch_pin_empty_folder
+            } else {
+                R.string.batch_pin_empty_all
+            }
+            Toast.makeText(this, emptyRes, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val scopeLabel = when {
+            mode == BatchPinMode.ALL_INSTALLED -> "Toutes (${queue.size})"
+            selectedFolder != null -> selectedFolder!!
+            else -> "Tous (${queue.size})"
+        }
+        batchSessionToken = System.nanoTime()
+        val session = BatchPinSession(items = queue, mode = mode, scopeLabel = scopeLabel)
+        batchSession = session
+        binding.tabIcons.cardBatchPinProgress.visibility = View.VISIBLE
+        renderBatchProgressUi(session)
+        requestCurrentBatchItem(session)
+    }
+
+    private fun renderBatchProgressUi(session: BatchPinSession) {
+        val iconsTab = binding.tabIcons
+        val current = session.currentItem ?: return
+        iconsTab.txtBatchTitle.text = getString(R.string.batch_pin_title_format, session.scopeLabel)
+        iconsTab.txtBatchCounter.text = getString(
+            R.string.batch_pin_counter_format,
+            session.currentStepNumber,
+            session.totalCount
+        )
+        iconsTab.progressBatchPin.max = session.totalCount.coerceAtLeast(1)
+        iconsTab.progressBatchPin.progress = session.completedSteps.coerceAtMost(session.totalCount)
+        val previewBmp = FaithfulIconRenderer.resolveIconBitmap(
+            context = this,
+            entry = current.entry,
+            installedPackage = current.packageName,
+            sizePx = 128,
+            useFaithfulStyle = DoomPrefs.isFaithfulIconStyle(this),
+            isVioletTheme = ThemeEngine.isVioletTheme(activeTheme)
+        )
+        iconsTab.imgBatchCurrentIcon.setImageBitmap(previewBmp)
+        iconsTab.txtBatchCurrentName.text = "${current.entry.displayName} (${current.entry.folder})"
+        iconsTab.txtBatchHint.text = getString(R.string.batch_pin_hint, current.entry.displayName)
+    }
+
+    private fun requestCurrentBatchItem(session: BatchPinSession) {
+        val current = session.currentItem ?: run {
+            finishBatchPin(stoppedByUser = false)
+            return
+        }
+        val callbackIntent = Intent(ACTION_BATCH_PIN_CONFIRMED).apply {
+            setPackage(packageName)
+            putExtra(EXTRA_BATCH_ENTRY_ID, current.entry.id)
+            putExtra(EXTRA_BATCH_TOKEN, batchSessionToken)
+        }
+        val pendingCallback = PendingIntent.getBroadcast(
+            this,
+            (session.currentIndex + 1000),
+            callbackIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        when (val result = ShortcutPinner.pinEntry(this, current.entry, current.packageName, pendingCallback.intentSender)) {
+            is ShortcutPinner.PinResult.Requested -> {
+                renderBatchProgressUi(session)
+            }
+            is ShortcutPinner.PinResult.AppNotInstalled -> {
+                val next = session.skipAndAdvance()
+                if (next == null) {
+                    finishBatchPin(stoppedByUser = false)
+                } else {
+                    renderBatchProgressUi(session)
+                    requestCurrentBatchItem(session)
+                }
+            }
+            is ShortcutPinner.PinResult.LauncherUnsupported -> {
+                Toast.makeText(this, R.string.icon_launcher_unsupported, Toast.LENGTH_LONG).show()
+                finishBatchPin(stoppedByUser = true)
+            }
+            is ShortcutPinner.PinResult.Error -> {
+                Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show()
+                finishBatchPin(stoppedByUser = true)
+            }
+        }
+    }
+
+    private fun advanceBatchManually(skip: Boolean) {
+        cancelPendingBatchAdvance()
+        val session = batchSession ?: return
+        val next = if (skip) session.skipAndAdvance() else session.markPinnedAndAdvance()
+        if (next == null) {
+            finishBatchPin(stoppedByUser = false)
+        } else {
+            renderBatchProgressUi(session)
+            requestCurrentBatchItem(session)
+        }
+    }
+
+    private fun finishBatchPin(stoppedByUser: Boolean) {
+        cancelPendingBatchAdvance()
+        val session = batchSession
+        session?.stop()
+        batchSession = null
+        binding.tabIcons.cardBatchPinProgress.visibility = View.GONE
+        if (session != null) {
+            val msgRes = if (stoppedByUser) {
+                R.string.batch_pin_stopped_toast
+            } else {
+                R.string.batch_pin_done_toast
+            }
+            Toast.makeText(
+                this,
+                getString(msgRes, session.pinnedCount, session.skippedCount),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun cancelPendingBatchAdvance() {
+        pendingAutoAdvanceRunnable?.let { batchHandler.removeCallbacks(it) }
+        pendingAutoAdvanceRunnable = null
     }
 
     private fun handlePinIcon(entry: DoomIconEntry, explicitPackage: String? = null) {
@@ -689,7 +1418,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // --- Tab 3: Widgets (Visual Cards: Photo Preview + Weather City + Clock/Battery/Gemini) ---
+    // --- Tab 3: Widgets (Photo + Mes widgets Photo + Gallery Export + Weather + Clock + Battery) ---
 
     private fun setupWidgetsTab() {
         val w = binding.tabWidgets
@@ -697,6 +1426,7 @@ class MainActivity : AppCompatActivity() {
         UiMotion.attachSpringPress(w.btnPickPhotos, 0.95f)
         UiMotion.attachSpringPress(w.btnCyclePhoto, 0.94f)
         UiMotion.attachSpringPress(w.btnClearPhotos, 0.94f)
+        UiMotion.attachSpringPress(w.btnGallerySaveAll, 0.94f)
         UiMotion.attachSpringPress(w.btnSaveCity, 0.93f)
 
         w.switchBuiltinVisuals.isChecked = DoomPrefs.isUseBuiltInVisuals(this)
@@ -721,6 +1451,11 @@ class MainActivity : AppCompatActivity() {
             clearCustomPhotos()
         }
 
+        w.btnGallerySaveAll.setOnClickListener {
+            saveAllPhotosToGallery()
+        }
+        buildGalleryExportStrip()
+
         val loc = DoomPrefs.getWeatherLocation(this)
         w.inputWeatherCity.setText(loc.cityName)
         refreshCurrentWeatherCityLabel()
@@ -739,6 +1474,124 @@ class MainActivity : AppCompatActivity() {
         }
 
         refreshPhotosPreviewAndSummary()
+        refreshClockAndBatteryWidgetPreviews()
+    }
+
+    private fun refreshClockAndBatteryWidgetPreviews() {
+        val w = binding.tabWidgets
+        val isViolet = ThemeEngine.isVioletTheme(activeTheme)
+        uiScope.launch {
+            val (clockBmp, batteryBmp) = withContext(Dispatchers.Default) {
+                val (timeText, dateText) = LiquidGlassClockRenderer.currentTimeAndDate()
+                val clk = LiquidGlassClockRenderer.renderSculptedClockBitmap(
+                    timeText = timeText,
+                    dateText = dateText,
+                    outWidth = 348,
+                    outHeight = 204,
+                    isDepthHero = false,
+                    isVioletTheme = isViolet
+                )
+                val bat = BatteryRuneRenderer.renderBatteryRuneBitmap(
+                    percent = 88,
+                    isCharging = true,
+                    chargingLabel = "En charge",
+                    outWidth = 354,
+                    outHeight = 180,
+                    showPercent = true,
+                    isVioletTheme = isViolet
+                )
+                clk to bat
+            }
+            if (!isDestroyed && !isFinishing) {
+                w.imgWidgetClockPreview.setImageBitmap(clockBmp)
+                w.imgWidgetBatteryPreview.setImageBitmap(batteryBmp)
+            }
+        }
+    }
+
+    private fun buildGalleryExportStrip() {
+        val container = binding.tabWidgets.containerGalleryExportStrip
+        container.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+
+        PhotoWidgetProvider.GALLERY_EXPORT_ITEMS.forEach { item ->
+            val card = ItemGalleryExportThumbBinding.inflate(inflater, container, false)
+            card.txtGalleryExportLabel.text = item.label
+            UiMotion.attachSpringPress(card.btnGallerySaveOne, 0.93f)
+            card.btnGallerySaveOne.setOnClickListener {
+                saveSinglePhotoToGallery(item, card.btnGallerySaveOne)
+            }
+            container.addView(card.root)
+
+            uiScope.launch {
+                val bmp = withContext(Dispatchers.IO) {
+                    val bias = if (item.drawableRes == R.drawable.doom_photo_01) 0.30f else 0.5f
+                    WallpaperBitmapHelper.loadCenterCroppedDrawable(
+                        context = applicationContext,
+                        drawableRes = item.drawableRes,
+                        targetWidth = 192,
+                        targetHeight = 192,
+                        horizontalFocusBias = bias
+                    )
+                }
+                if (!isDestroyed && !isFinishing) {
+                    card.imgGalleryExportThumb.setImageBitmap(bmp)
+                }
+            }
+        }
+    }
+
+    private fun saveSinglePhotoToGallery(item: GalleryExporter.ExportItem, triggerView: View) {
+        triggerView.isEnabled = false
+        triggerView.alpha = 0.6f
+        uiScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                GalleryExporter.saveToGallery(applicationContext, item)
+            }
+            triggerView.isEnabled = true
+            triggerView.alpha = 1.0f
+            val msg = GalleryExportSpec.formatSingleSaveMessage(
+                label = item.label,
+                alreadyExists = result.alreadyExists,
+                success = result.success
+            )
+            binding.tabWidgets.txtGalleryExportStatus.visibility = View.VISIBLE
+            binding.tabWidgets.txtGalleryExportStatus.text = msg
+            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun saveAllPhotosToGallery() {
+        val btn = binding.tabWidgets.btnGallerySaveAll
+        val status = binding.tabWidgets.txtGalleryExportStatus
+        val items = PhotoWidgetProvider.GALLERY_EXPORT_ITEMS
+        if (items.isEmpty()) return
+
+        btn.isEnabled = false
+        btn.alpha = 0.6f
+        status.visibility = View.VISIBLE
+        status.text = getString(R.string.gallery_export_saving_format, 0, items.size)
+
+        uiScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                GalleryExporter.saveAllToGallery(applicationContext, items) { done, total ->
+                    runOnUiThread {
+                        if (!isDestroyed && !isFinishing) {
+                            status.text = getString(R.string.gallery_export_saving_format, done, total)
+                        }
+                    }
+                }
+            }
+            btn.isEnabled = true
+            btn.alpha = 1.0f
+            val msg = GalleryExportSpec.formatBatchSaveMessage(
+                savedCount = result.savedCount,
+                alreadyExistsCount = result.alreadyExistsCount,
+                failedCount = result.failedCount
+            )
+            status.text = msg
+            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun importPickedPhotos(uris: List<Uri>) {
@@ -812,29 +1665,198 @@ class MainActivity : AppCompatActivity() {
 
         uiScope.launch {
             val thumb = withContext(Dispatchers.IO) {
-                when (activeSlot) {
-                    is WidgetStateHelper.PhotoSlot.CustomFile -> {
-                        WallpaperBitmapHelper.loadCenterCroppedFile(
-                            applicationContext, activeSlot.path, 260, 260
-                        ) ?: WallpaperBitmapHelper.loadCenterCroppedDrawable(
-                            applicationContext, R.drawable.doom_photo_01, 260, 260, 0.30f
-                        )
-                    }
-                    is WidgetStateHelper.PhotoSlot.BuiltInResource -> {
-                        val bias = if (activeSlot.resourceId == R.drawable.doom_photo_01) 0.30f else 0.5f
-                        WallpaperBitmapHelper.loadCenterCroppedDrawable(
-                            applicationContext, activeSlot.resourceId, 260, 260, bias
-                        )
-                    }
-                    null -> {
-                        WallpaperBitmapHelper.loadCenterCroppedDrawable(
-                            applicationContext, R.drawable.doom_photo_01, 260, 260, 0.30f
-                        )
-                    }
+                loadPhotoSlotThumb(activeSlot, 260)
+            }
+            if (!isDestroyed && !isFinishing) {
+                binding.tabWidgets.imgWidgetPhotoPreview.setImageBitmap(thumb)
+            }
+        }
+
+        refreshPlacedPhotoWidgets()
+    }
+
+    private fun refreshPlacedPhotoWidgets() {
+        val w = binding.tabWidgets
+        val placed = PhotoWidgetProvider.getAllPlacedPhotoWidgets(this)
+        w.containerPlacedPhotoWidgets.removeAllViews()
+
+        if (placed.isEmpty()) {
+            w.txtPlacedPhotoWidgetsEmpty.visibility = View.VISIBLE
+            w.containerPlacedPhotoWidgets.visibility = View.GONE
+            return
+        }
+
+        w.txtPlacedPhotoWidgetsEmpty.visibility = View.GONE
+        w.containerPlacedPhotoWidgets.visibility = View.VISIBLE
+
+        val isViolet = ThemeEngine.isVioletTheme(activeTheme)
+        val accentVivid = ThemeEngine.parseColorSafe(
+            activeTheme.accentVividHex,
+            ContextCompat.getColor(this, R.color.doom_emerald_vivid)
+        )
+        val onAccent = ThemeEngine.parseColorSafe(
+            activeTheme.onAccentHex,
+            ContextCompat.getColor(this, R.color.doom_on_emerald)
+        )
+        val trackTint = if (isViolet) Color.parseColor("#2A113B") else ContextCompat.getColor(this, R.color.doom_emerald_dark_tint)
+
+        val pool = PhotoWidgetProvider.currentPool(this)
+        val inflater = LayoutInflater.from(this)
+
+        placed.forEachIndexed { idx, placedWidget ->
+            val row = ItemPlacedPhotoWidgetBinding.inflate(inflater, w.containerPlacedPhotoWidgets, false)
+            val widgetLabel = PhotoWidgetState.formatWidgetLabel(idx + 1, placedWidget.isWide)
+            val photoIndex = DoomPrefs.getWidgetPhotoIndex(this, placedWidget.appWidgetId, pool.size)
+            val activeSlot = pool.getOrNull(photoIndex)
+
+            row.txtPlacedWidgetLabel.text = widgetLabel
+            row.txtPlacedWidgetPhotoName.text = photoSlotDisplayLabel(activeSlot, photoIndex)
+            row.txtPlacedWidgetPhotoName.setTextColor(accentVivid)
+            row.btnChooseWidgetPhoto.setBackgroundResource(activeTheme.ctaBgRes)
+            row.btnChooseWidgetPhoto.setTextColor(onAccent)
+
+            row.switchWidgetPhotoLocked.thumbTintList = ColorStateList.valueOf(accentVivid)
+            row.switchWidgetPhotoLocked.trackTintList = ColorStateList.valueOf(trackTint)
+            row.switchWidgetPhotoLocked.setOnCheckedChangeListener(null)
+            row.switchWidgetPhotoLocked.isChecked = DoomPrefs.isWidgetPhotoLocked(this, placedWidget.appWidgetId)
+            row.switchWidgetPhotoLocked.setOnCheckedChangeListener { _, isChecked ->
+                DoomPrefs.setWidgetPhotoLocked(this, placedWidget.appWidgetId, isChecked)
+                PhotoWidgetProvider.updateSingleWidget(this, placedWidget.appWidgetId)
+            }
+
+            UiMotion.attachSpringPress(row.btnChooseWidgetPhoto, 0.93f)
+            val openPicker = View.OnClickListener {
+                showPhotoPickerForWidget(placedWidget.appWidgetId, widgetLabel)
+            }
+            row.btnChooseWidgetPhoto.setOnClickListener(openPicker)
+            row.cardPlacedWidgetThumb.setOnClickListener(openPicker)
+
+            w.containerPlacedPhotoWidgets.addView(row.root)
+
+            uiScope.launch {
+                val thumb = withContext(Dispatchers.IO) {
+                    loadPhotoSlotThumb(activeSlot, 180)
+                }
+                if (!isDestroyed && !isFinishing) {
+                    row.imgPlacedWidgetThumb.setImageBitmap(thumb)
                 }
             }
-            binding.tabWidgets.imgWidgetPhotoPreview.setImageBitmap(thumb)
         }
+    }
+
+    private fun photoSlotDisplayLabel(slot: WidgetStateHelper.PhotoSlot?, index: Int): String =
+        when (slot) {
+            is WidgetStateHelper.PhotoSlot.BuiltInResource -> slot.label
+            is WidgetStateHelper.PhotoSlot.CustomFile -> getString(R.string.photo_picker_custom_label, index + 1)
+            null -> getString(R.string.widget_card_photo_title)
+        }
+
+    private fun loadPhotoSlotThumb(slot: WidgetStateHelper.PhotoSlot?, sizePx: Int): Bitmap =
+        when (slot) {
+            is WidgetStateHelper.PhotoSlot.CustomFile -> {
+                WallpaperBitmapHelper.loadCenterCroppedFile(
+                    applicationContext, slot.path, sizePx, sizePx
+                ) ?: WallpaperBitmapHelper.loadCenterCroppedDrawable(
+                    applicationContext, R.drawable.widget_photo_01, sizePx, sizePx, 0.5f
+                )
+            }
+            is WidgetStateHelper.PhotoSlot.BuiltInResource -> {
+                val bias = if (slot.resourceId == R.drawable.doom_photo_01) 0.30f else 0.5f
+                WallpaperBitmapHelper.loadCenterCroppedDrawable(
+                    applicationContext, slot.resourceId, sizePx, sizePx, bias
+                )
+            }
+            null -> {
+                WallpaperBitmapHelper.loadCenterCroppedDrawable(
+                    applicationContext, R.drawable.widget_photo_01, sizePx, sizePx, 0.5f
+                )
+            }
+        }
+
+    private fun showPhotoPickerForWidget(appWidgetId: Int, widgetLabel: String) {
+        val pool = PhotoWidgetProvider.currentPool(this)
+        if (pool.isEmpty()) return
+        val currentIndex = DoomPrefs.getWidgetPhotoIndex(this, appWidgetId, pool.size)
+        val padPx = (12 * resources.displayMetrics.density).roundToInt()
+
+        val recycler = RecyclerView(this).apply {
+            layoutManager = GridLayoutManager(this@MainActivity, 3)
+            setPadding(padPx, padPx, padPx, padPx)
+            clipToPadding = false
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val dialog = MaterialAlertDialogBuilder(this, R.style.Theme_JkOS_Dialog)
+            .setTitle(getString(R.string.photo_picker_dialog_title, widgetLabel))
+            .setView(recycler)
+            .setNegativeButton(R.string.icon_pick_app_cancel, null)
+            .create()
+
+        val isViolet = ThemeEngine.isVioletTheme(activeTheme)
+        val activeColor = ThemeEngine.parseColorSafe(
+            activeTheme.accentVividHex,
+            ContextCompat.getColor(this, R.color.doom_emerald_vivid)
+        )
+        val idleColor = ContextCompat.getColor(this, R.color.doom_text_primary)
+        val selectedBg = if (isViolet) {
+            R.drawable.bg_wallpaper_thumb_selected_violet
+        } else {
+            R.drawable.bg_wallpaper_thumb_selected
+        }
+
+        recycler.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                val itemBinding = ItemPhotoPickerThumbBinding.inflate(
+                    LayoutInflater.from(parent.context),
+                    parent,
+                    false
+                )
+                UiMotion.attachSpringPress(itemBinding.pickerThumbRoot, 0.94f)
+                return object : RecyclerView.ViewHolder(itemBinding.root) {}
+            }
+
+            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                val itemBinding = ItemPhotoPickerThumbBinding.bind(holder.itemView)
+                val slot = pool[position]
+                val selected = position == currentIndex
+
+                itemBinding.txtPickerLabel.text = photoSlotDisplayLabel(slot, position)
+                itemBinding.txtPickerLabel.setTextColor(if (selected) activeColor else idleColor)
+                itemBinding.pickerThumbRoot.setBackgroundResource(
+                    if (selected) selectedBg else R.drawable.bg_wallpaper_thumb_idle
+                )
+
+                itemBinding.imgPickerThumb.tag = position
+                itemBinding.imgPickerThumb.setImageDrawable(null)
+                uiScope.launch {
+                    val bmp = withContext(Dispatchers.IO) {
+                        loadPhotoSlotThumb(slot, 180)
+                    }
+                    if (itemBinding.imgPickerThumb.tag == position && !isDestroyed && !isFinishing) {
+                        itemBinding.imgPickerThumb.setImageBitmap(bmp)
+                    }
+                }
+
+                itemBinding.pickerThumbRoot.setOnClickListener {
+                    DoomPrefs.setWidgetPhotoIndex(this@MainActivity, appWidgetId, position, pool.size)
+                    PhotoWidgetProvider.updateSingleWidget(this@MainActivity, appWidgetId)
+                    dialog.dismiss()
+                    refreshPlacedPhotoWidgets()
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.photo_picker_assigned_toast, widgetLabel),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+
+            override fun getItemCount(): Int = pool.size
+        }
+
+        dialog.show()
     }
 
     private fun refreshCurrentWeatherCityLabel() {
@@ -913,7 +1935,7 @@ class MainActivity : AppCompatActivity() {
         binding.tabWidgets.txtWeatherStatus.text = message
     }
 
-    // --- Tab 4: Guide (Embedded 3-Page Visual Blueprint + HyperOS Tips) ---
+    // --- Tab 4: Guide (Embedded 3-Page Visual Blueprint + Reversibility + HyperOS Tips) ---
 
     private fun setupGuideTab() {
         val g = binding.tabGuide

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Airy translucent Phantom Violet Liquid Glass widget surface -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="135"
+                android:startColor="#2C12061B"
+                android:centerColor="#321B0A28"
+                android:endColor="#38220D32" />
+            <corners android:radius="26dp" />
+            <stroke
+                android:width="0.75dp"
+                android:color="#40F0D8FF" />
+        </shape>
+    </item>
+    <item
+        android:top="0.75dp"
+        android:bottom="0.75dp"
+        android:left="0.75dp"
+        android:right="0.75dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#16FFFFFF"
+                android:centerColor="#00FFFFFF"
+                android:endColor="#12E040FB" />
+            <corners android:radius="25.25dp" />
+        </shape>
+    </item>
+</layer-list>

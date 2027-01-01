@@ -2,16 +2,18 @@ package com.jkos.app.icons
 
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
+import android.graphics.Bitmap
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import com.jkos.app.theme.IconTinter
+import com.jkos.app.data.DoomPrefs
 import com.jkos.app.theme.ThemeEngine
 
 /**
- * 1-tap shortcut pinning onto the stock Xiaomi HyperOS / Android launcher via ShortcutManagerCompat.
- * Renders themed bitmaps via [IconTinter] so pinned home-screen icons match the active theme
- * (e.g., electric violet / neon magenta when `phantom_violet` is active).
+ * 1-tap & sequential batch shortcut pinning onto stock HyperOS / Android launchers via ShortcutManagerCompat.
+ * Renders theme-aware clear-glass bitmaps via [FaithfulIconRenderer] (Fidèles Auto vs Classiques Doom,
+ * emerald plate+rim for `doom_emerald`, deep plum + electric violet/magenta for `phantom_violet`).
  */
 object ShortcutPinner {
 
@@ -25,7 +27,8 @@ object ShortcutPinner {
     fun pinEntry(
         context: Context,
         entry: DoomIconEntry,
-        explicitPackageName: String? = null
+        explicitPackageName: String? = null,
+        onPinnedCallback: IntentSender? = null
     ): PinResult {
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
             return PinResult.LauncherUnsupported
@@ -46,23 +49,32 @@ object ShortcutPinner {
 
         return try {
             val activeTheme = ThemeEngine.getActiveTheme(context)
-            val bitmap = IconTinter.getThemedIconBitmap(
+            val isViolet = ThemeEngine.isVioletTheme(activeTheme)
+            val useFaithful = DoomPrefs.isFaithfulIconStyle(context)
+            val resolved = FaithfulIconRenderer.resolveIconBitmap(
                 context = context,
-                drawableRes = entry.drawableRes,
-                theme = activeTheme,
-                sizePx = 192
+                entry = entry,
+                installedPackage = targetPackage,
+                sizePx = 192,
+                useFaithfulStyle = useFaithful,
+                isVioletTheme = isViolet
             )
+            val alphaBitmap = if (resolved.config == Bitmap.Config.ARGB_8888 && resolved.hasAlpha()) {
+                resolved
+            } else {
+                resolved.copy(Bitmap.Config.ARGB_8888, false).apply { setHasAlpha(true) }
+            }
             val shortcut = ShortcutInfoCompat.Builder(
                 context,
                 "jkos_icon_${entry.id}_${activeTheme.id}"
             )
                 .setShortLabel(entry.displayName)
                 .setLongLabel(entry.displayName)
-                .setIcon(IconCompat.createWithBitmap(bitmap))
+                .setIcon(IconCompat.createWithBitmap(alphaBitmap))
                 .setIntent(launchIntent)
                 .build()
 
-            val requested = ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
+            val requested = ShortcutManagerCompat.requestPinShortcut(context, shortcut, onPinnedCallback)
             if (requested) {
                 PinResult.Requested(entry.displayName)
             } else {

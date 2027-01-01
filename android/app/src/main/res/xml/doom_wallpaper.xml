@@ -2,4 +2,4 @@
 <wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/wallpaper_description"
     android:settingsActivity="com.jkos.app.MainActivity"
-    android:thumbnail="@drawable/doom_wallpaper_main" />
+    android:thumbnail="@drawable/doom_user_custom" />

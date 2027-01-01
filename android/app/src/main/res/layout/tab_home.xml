@@ -135,126 +135,148 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Hero Wallpaper Liquid Glass Card -->
+        <!-- Hero Wallpaper Liquid Glass Card with Portrait 20:9 Live Preview -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:background="@drawable/bg_liquid_glass_hero"
-            android:padding="12dp">
+            android:padding="14dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- Rounded Wallpaper Preview Window -->
-                <androidx.cardview.widget.CardView
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="225dp"
-                    app:cardBackgroundColor="@color/doom_bg_amoled"
-                    app:cardCornerRadius="22dp"
-                    app:cardElevation="0dp">
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
+                    <!-- Exact 20:9 Portrait Phone Preview Frame (Updates Live With Sliders) -->
                     <FrameLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent">
+                        android:id="@+id/frame_hero_preview_border"
+                        android:layout_width="126dp"
+                        android:layout_height="258dp"
+                        android:background="@drawable/bg_wallpaper_thumb_selected"
+                        android:padding="3dp">
 
-                        <ImageView
-                            android:id="@+id/img_hero_wallpaper_preview"
+                        <androidx.cardview.widget.CardView
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
-                            android:contentDescription="@string/home_hero_title"
-                            android:scaleType="centerCrop" />
+                            app:cardBackgroundColor="@color/doom_bg_amoled"
+                            app:cardCornerRadius="13dp"
+                            app:cardElevation="0dp">
 
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:background="@drawable/bg_liquid_hero_scrim" />
+                            <ImageView
+                                android:id="@+id/img_hero_wallpaper_preview"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:contentDescription="@string/home_hero_title"
+                                android:scaleType="matrix" />
+                        </androidx.cardview.widget.CardView>
+                    </FrameLayout>
 
-                        <LinearLayout
+                    <!-- Hero Metadata + Primary Actions -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/txt_hero_kicker"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.12"
+                            android:text="@string/home_hero_kicker"
+                            android:textColor="@color/doom_emerald_vivid"
+                            android:textSize="10sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/txt_hero_title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:fontFamily="sans-serif-condensed"
+                            android:text="@string/home_hero_title"
+                            android:textColor="@color/doom_text_primary"
+                            android:textSize="22sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/txt_hero_subtitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="bottom"
-                            android:orientation="vertical"
-                            android:padding="18dp">
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:textColor="@color/doom_text_secondary"
+                            android:textSize="12sp" />
 
-                            <TextView
-                                android:id="@+id/txt_hero_kicker"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:letterSpacing="0.14"
-                                android:text="@string/home_hero_kicker"
-                                android:textColor="@color/doom_emerald_vivid"
-                                android:textSize="10sp"
-                                android:textStyle="bold" />
+                        <TextView
+                            android:id="@+id/txt_hero_framing_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_liquid_search"
+                            android:paddingStart="10dp"
+                            android:paddingTop="4dp"
+                            android:paddingEnd="10dp"
+                            android:paddingBottom="4dp"
+                            android:textColor="@color/doom_emerald_vivid"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
 
-                            <TextView
-                                android:id="@+id/txt_hero_title"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:fontFamily="sans-serif-condensed"
-                                android:text="@string/home_hero_title"
-                                android:textColor="@color/doom_text_primary"
-                                android:textSize="24sp"
-                                android:textStyle="bold" />
+                        <!-- Primary Glowing CTA -->
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:layout_marginTop="14dp">
 
-                            <!-- Primary Glowing CTA + Static Pill -->
-                            <LinearLayout
+                            <View
+                                android:id="@+id/view_cta_aura"
                                 android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal">
+                                android:layout_height="match_parent"
+                                android:background="@drawable/bg_liquid_cta_aura" />
 
-                                <FrameLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="52dp"
-                                    android:layout_weight="1">
+                            <TextView
+                                android:id="@+id/btn_apply_live_wallpaper"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:layout_margin="3dp"
+                                android:background="@drawable/bg_liquid_cta"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:paddingStart="10dp"
+                                android:paddingEnd="10dp"
+                                android:text="@string/btn_apply_live_wallpaper"
+                                android:textColor="@color/doom_on_emerald"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </FrameLayout>
 
-                                    <View
-                                        android:id="@+id/view_cta_aura"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="match_parent"
-                                        android:background="@drawable/bg_liquid_cta_aura" />
-
-                                    <TextView
-                                        android:id="@+id/btn_apply_live_wallpaper"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="match_parent"
-                                        android:layout_margin="3dp"
-                                        android:background="@drawable/bg_liquid_cta"
-                                        android:clickable="true"
-                                        android:focusable="true"
-                                        android:gravity="center"
-                                        android:paddingStart="14dp"
-                                        android:paddingEnd="14dp"
-                                        android:text="@string/btn_apply_live_wallpaper"
-                                        android:textColor="@color/doom_on_emerald"
-                                        android:textSize="14sp"
-                                        android:textStyle="bold" />
-                                </FrameLayout>
-
-                                <TextView
-                                    android:id="@+id/btn_apply_static_wallpaper"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="46dp"
-                                    android:layout_marginStart="8dp"
-                                    android:background="@drawable/bg_liquid_pill_outline"
-                                    android:clickable="true"
-                                    android:focusable="true"
-                                    android:gravity="center"
-                                    android:paddingStart="14dp"
-                                    android:paddingEnd="14dp"
-                                    android:text="@string/btn_apply_static_wallpaper"
-                                    android:textColor="@color/doom_emerald_vivid"
-                                    android:textSize="13sp"
-                                    android:textStyle="bold" />
-                            </LinearLayout>
-                        </LinearLayout>
-                    </FrameLayout>
-                </androidx.cardview.widget.CardView>
+                        <TextView
+                            android:id="@+id/btn_apply_static_wallpaper"
+                            android:layout_width="match_parent"
+                            android:layout_height="38dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_liquid_pill_outline"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:text="@string/btn_apply_static_wallpaper"
+                            android:textColor="@color/doom_emerald_vivid"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
 
                 <!-- Clean 1-Line Animation Switch + Compact Éco/Normal Pill -->
                 <LinearLayout
@@ -263,8 +285,8 @@
                     android:layout_marginTop="12dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="6dp"
-                    android:paddingEnd="6dp">
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp">
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/switch_wallpaper_animation"
@@ -315,6 +337,250 @@
                 </LinearLayout>
             </LinearLayout>
         </FrameLayout>
+
+        <!-- Sleek Liquid Glass "Fond d'écran & Cadrage" Section -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_liquid_glass_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/txt_wallpaper_section_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:letterSpacing="0.12"
+                    android:text="@string/home_wallpaper_section_title"
+                    android:textColor="@color/doom_emerald_vivid"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_pick_custom_wallpaper"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:background="@drawable/bg_liquid_pill_outline"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="@string/btn_pick_custom_wallpaper"
+                    android:textColor="@color/doom_emerald_vivid"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- 1-Tap Horizontal Wallpaper Thumbnail Strip -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/container_wallpaper_thumbs"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <!-- Framing Controls: Horizontal Position (0-100% + Center 50% button) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/wallpaper_pan_label"
+                    android:textColor="@color/doom_text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txt_pan_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:textColor="@color/doom_emerald_vivid"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_center_pan"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:background="@drawable/bg_liquid_pill_outline"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/wallpaper_pan_center"
+                    android:textColor="@color/doom_emerald_vivid"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/slider_wallpaper_pan"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="1"
+                android:value="50"
+                android:valueFrom="0"
+                android:valueTo="100"
+                app:labelBehavior="gone"
+                app:thumbColor="@color/doom_emerald_vivid"
+                app:trackColorActive="@color/doom_emerald_vivid"
+                app:trackColorInactive="@color/doom_emerald_dark_tint" />
+
+            <!-- Framing Controls: Zoom (100-135% + 100% reset) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/wallpaper_zoom_label"
+                    android:textColor="@color/doom_text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txt_zoom_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:textColor="@color/doom_emerald_vivid"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_reset_zoom"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:background="@drawable/bg_liquid_pill_outline"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/wallpaper_zoom_reset"
+                    android:textColor="@color/doom_emerald_vivid"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/slider_wallpaper_zoom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="1"
+                android:value="100"
+                android:valueFrom="100"
+                android:valueTo="135"
+                app:labelBehavior="gone"
+                app:thumbColor="@color/doom_emerald_vivid"
+                app:trackColorActive="@color/doom_emerald_vivid"
+                app:trackColorInactive="@color/doom_emerald_dark_tint" />
+
+            <!-- Optional Scroll Parallax Toggle (OFF by default) -->
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switch_wallpaper_parallax"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:checked="false"
+                android:text="@string/wallpaper_parallax_label"
+                android:textColor="@color/doom_text_primary"
+                android:textSize="13sp"
+                app:thumbTint="@color/doom_emerald_vivid"
+                app:trackTint="@color/doom_emerald_dark_tint" />
+
+            <!-- Lock-Screen Depth Clock behind Doom's hood (shown when doom_emerald is active) -->
+            <LinearLayout
+                android:id="@+id/container_depth_clock_section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_depth_clock"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:checked="true"
+                    android:text="@string/wallpaper_depth_clock_label"
+                    android:textColor="@color/doom_text_primary"
+                    android:textSize="13sp"
+                    app:thumbTint="@color/doom_emerald_vivid"
+                    app:trackTint="@color/doom_emerald_dark_tint" />
+
+                <LinearLayout
+                    android:id="@+id/container_depth_clock_y"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/wallpaper_depth_clock_y_label"
+                            android:textColor="@color/doom_text_secondary"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/txt_depth_clock_y_value"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/doom_emerald_vivid"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/slider_depth_clock_y"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:stepSize="1"
+                        android:value="21"
+                        android:valueFrom="13"
+                        android:valueTo="28"
+                        app:labelBehavior="gone"
+                        app:thumbColor="@color/doom_emerald_vivid"
+                        app:trackColorActive="@color/doom_emerald_vivid"
+                        app:trackColorInactive="@color/doom_emerald_dark_tint" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
 
         <!-- Clean Interactive 3-Step Quick-Start Liquid Glass Card -->
         <LinearLayout
