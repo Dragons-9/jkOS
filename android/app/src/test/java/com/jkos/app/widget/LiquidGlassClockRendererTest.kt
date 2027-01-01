@@ -14,9 +14,15 @@ class LiquidGlassClockRendererTest {
         assertEquals("wallpaper_depth_clock_enabled", DoomPrefs.KEY_DEPTH_CLOCK_ENABLED)
         assertEquals("wallpaper_depth_clock_y", DoomPrefs.KEY_DEPTH_CLOCK_Y)
         assertEquals("wallpaper_depth_clock_page", DoomPrefs.KEY_DEPTH_CLOCK_PAGE)
+        assertEquals("wallpaper_depth_clock_page_index", DoomPrefs.KEY_DEPTH_CLOCK_PAGE_INDEX)
+        assertEquals(-1, DoomPrefs.PAGE_INDEX_ALL)
         assertEquals("center", DoomPrefs.PAGE_CENTER)
         assertTrue(LiquidGlassClockSpec.DEFAULT_DEPTH_CLOCK_ENABLED)
         assertTrue(LiquidGlassClockSpec.DEPTH_HERO_SHOWS_DATE_ABOVE)
+        assertTrue(
+            "Depth hero date size ratio should be refined (~18-22% smaller than 0.21f)",
+            LiquidGlassClockSpec.DEPTH_HERO_DATE_SIZE_RATIO in 0.16f..0.175f
+        )
         assertEquals(0.21f, LiquidGlassClockSpec.DEFAULT_DEPTH_CLOCK_Y, 0.0001f)
 
         assertEquals(LiquidGlassClockSpec.MIN_DEPTH_CLOCK_Y, LiquidGlassClockSpec.clampDepthClockY(0.02f), 0.0001f)

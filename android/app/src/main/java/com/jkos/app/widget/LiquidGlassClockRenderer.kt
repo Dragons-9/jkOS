@@ -40,6 +40,9 @@ object LiquidGlassClockSpec {
     /** Depth Clock hero renders the French date cleanly above HH:mm inside the cached bitmap. */
     const val DEPTH_HERO_SHOWS_DATE_ABOVE = true
 
+    /** Delicate secondary date size ratio relative to HH:mm textSize (~20% smaller than v2.1.0). */
+    const val DEPTH_HERO_DATE_SIZE_RATIO = 0.168f
+
     const val RIM_BOTTOM_EMERALD_ARGB: Int = 0xAA20E880.toInt()
     const val RIM_BOTTOM_VIOLET_ARGB: Int = 0xB4E040FB.toInt()
 
@@ -297,13 +300,14 @@ object LiquidGlassClockRenderer {
         // 5. Crisp Liquid Glass Date (ABOVE HH:mm for Depth Clock hero, underneath for home-screen widgets)
         if (hasDate && dateText != null) {
             if (dateAbove) {
-                val dateSize = (textSize * 0.21f).coerceIn(22f * supersample * 0.5f, rh * 0.145f)
-                val dateBaselineY = (glyphTop - dateSize * 0.55f).coerceAtLeast(dateSize * 1.15f)
+                val dateSize = (textSize * LiquidGlassClockSpec.DEPTH_HERO_DATE_SIZE_RATIO)
+                    .coerceIn(18f * supersample * 0.5f, rh * 0.115f)
+                val dateBaselineY = (glyphTop - dateSize * 0.42f).coerceAtLeast(dateSize * 1.15f)
                 val dateBasePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                     typeface = dateTypeface
                     textAlign = Paint.Align.CENTER
                     this.textSize = dateSize
-                    letterSpacing = 0.10f
+                    letterSpacing = 0.09f
                 }
 
                 // Soft depth shadow

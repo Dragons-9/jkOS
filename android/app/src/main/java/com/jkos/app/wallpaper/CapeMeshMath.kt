@@ -318,7 +318,8 @@ object CapeMeshMath {
         headBreathDx: Float = 0f,
         headBreathDy: Float = 0f,
         handBreathDx: Float = 0f,
-        handBreathDy: Float = 0f
+        handBreathDy: Float = 0f,
+        drawTop: Float = 0f
     ) {
         val count = template.vertexCount
         val baseX = template.baseX
@@ -332,7 +333,7 @@ object CapeMeshMath {
         var outIdx = 0
         for (i in 0 until count) {
             val bx = baseX[i] + drawLeft
-            val by = baseY[i]
+            val by = baseY[i] + drawTop
 
             var dx = 0f
             var dy = 0f

@@ -221,4 +221,64 @@ class WallpaperFramingMathTest {
         // NaN and unknown mode fall back safely to center (0.5f -> 1.0f)
         assertEquals(1.0f, WallpaperFramingMath.computeDepthClockPageAlpha(Float.NaN, "unknown_mode"), 0.0001f)
     }
+
+    @Test
+    fun detectPageCountFromStep_detects2To9PagesAndFallsBackTo1OnInvalidOrZeroStep() {
+        assertEquals(2, WallpaperFramingMath.detectPageCountFromStep(0.95f))
+        assertEquals(3, WallpaperFramingMath.detectPageCountFromStep(0.50f))
+        assertEquals(4, WallpaperFramingMath.detectPageCountFromStep(1f / 3f))
+        assertEquals(5, WallpaperFramingMath.detectPageCountFromStep(0.25f))
+        assertEquals(9, WallpaperFramingMath.detectPageCountFromStep(0.05f))
+
+        // 0f, 1.0f, negative, and NaN mean launcher is NOT reporting multi-page scroll
+        assertEquals(1, WallpaperFramingMath.detectPageCountFromStep(0.0f))
+        assertEquals(1, WallpaperFramingMath.detectPageCountFromStep(1.0f))
+        assertEquals(1, WallpaperFramingMath.detectPageCountFromStep(-0.5f))
+        assertEquals(1, WallpaperFramingMath.detectPageCountFromStep(Float.NaN))
+    }
+
+    @Test
+    fun computeDynamicDepthClockPageAlpha_supports4PagesAndSmartHyperOsFallback() {
+        // 4 pages: 0.0, 0.3333, 0.6667, 1.0
+        assertEquals(1.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(0.0f, selectedPageIndex = 0, pageCount = 4, hasLiveScroll = true), 0.0001f)
+        assertEquals(0.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(1f / 3f, selectedPageIndex = 0, pageCount = 4, hasLiveScroll = true), 0.0001f)
+
+        assertEquals(1.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(1f / 3f, selectedPageIndex = 1, pageCount = 4, hasLiveScroll = true), 0.0001f)
+        assertEquals(0.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(0.0f, selectedPageIndex = 1, pageCount = 4, hasLiveScroll = true), 0.0001f)
+        assertEquals(0.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(2f / 3f, selectedPageIndex = 1, pageCount = 4, hasLiveScroll = true), 0.0001f)
+        assertEquals(0.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(1.0f, selectedPageIndex = 1, pageCount = 4, hasLiveScroll = true), 0.0001f)
+
+        // Smoothstep mid-swipe fade between Page 1 (0.0) and Page 2 (0.3333)
+        val midSwipe = WallpaperFramingMath.computeDynamicDepthClockPageAlpha(0.23f, selectedPageIndex = 1, pageCount = 4, hasLiveScroll = true)
+        assertTrue("Expected smooth mid-swipe alpha in (0.1..0.9), got $midSwipe", midSwipe in 0.1f..0.9f)
+
+        assertEquals(1.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(2f / 3f, selectedPageIndex = 2, pageCount = 4, hasLiveScroll = true), 0.0001f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(1.0f, selectedPageIndex = 3, pageCount = 4, hasLiveScroll = true), 0.0001f)
+
+        // Smart HyperOS fallback: when launcher does NOT report live scroll (or pageCount <= 1),
+        // clock stays 100% visible instead of disappearing!
+        assertEquals(1.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(0.0f, selectedPageIndex = 1, pageCount = 4, hasLiveScroll = false), 0.0001f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(0.5f, selectedPageIndex = 0, pageCount = 1, hasLiveScroll = true), 0.0001f)
+
+        // "Toutes" (selectedPageIndex < 0) always returns 1f
+        assertEquals(1.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(0.0f, selectedPageIndex = -1, pageCount = 4, hasLiveScroll = true), 0.0001f)
+        assertEquals(1.0f, WallpaperFramingMath.computeDynamicDepthClockPageAlpha(1.0f, selectedPageIndex = -1, pageCount = 4, hasLiveScroll = true), 0.0001f)
+    }
+
+    @Test
+    fun combineScrollAndTiltOffset_andVerticalParallax_glideVisiblyWithTilt() {
+        // Without live launcher scroll (HyperOS), phone tilt alone glides smoothly across 0f..1f
+        assertEquals(0.5f, WallpaperFramingMath.combineScrollAndTiltOffset(0.0f, hasLiveScroll = false, tiltNormalized = 0f), 0.001f)
+        assertEquals(0.0f, WallpaperFramingMath.combineScrollAndTiltOffset(0.0f, hasLiveScroll = false, tiltNormalized = -1f), 0.001f)
+        assertEquals(1.0f, WallpaperFramingMath.combineScrollAndTiltOffset(0.0f, hasLiveScroll = false, tiltNormalized = 1f), 0.001f)
+
+        // With live launcher scroll, combines page scroll + subtle tilt cleanly
+        assertEquals(0.78f, WallpaperFramingMath.combineScrollAndTiltOffset(0.5f, hasLiveScroll = true, tiltNormalized = 1f), 0.001f)
+
+        // Vertical overscan stays 0 shift when disabled, shifts smoothly when enabled
+        assertEquals(2400, WallpaperFramingMath.renderTargetHeight(2400, parallaxEnabled = false))
+        assertTrue(WallpaperFramingMath.renderTargetHeight(2400, parallaxEnabled = true) > 2500)
+        assertEquals(0f, WallpaperFramingMath.parallaxDrawTop(2544, 2400, parallaxEnabled = false, verticalOffset = 0.5f), 0.001f)
+        assertEquals(-72f, WallpaperFramingMath.parallaxDrawTop(2544, 2400, parallaxEnabled = true, verticalOffset = 0.5f), 0.001f)
+    }
 }

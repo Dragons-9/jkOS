@@ -26,6 +26,10 @@ object DoomPrefs {
     const val KEY_DEPTH_CLOCK_ENABLED = "wallpaper_depth_clock_enabled"
     const val KEY_DEPTH_CLOCK_Y = "wallpaper_depth_clock_y"
     const val KEY_DEPTH_CLOCK_PAGE = "wallpaper_depth_clock_page"
+    const val KEY_DEPTH_CLOCK_PAGE_INDEX = "wallpaper_depth_clock_page_index"
+    const val KEY_DETECTED_PAGE_COUNT = "wallpaper_detected_page_count"
+    const val KEY_LAUNCHER_SUPPORTS_SCROLL = "wallpaper_launcher_supports_scroll"
+    const val PAGE_INDEX_ALL = WallpaperFramingMath.DEPTH_CLOCK_PAGE_ALL_INDEX
     const val PAGE_LEFT = WallpaperFramingMath.DEPTH_CLOCK_PAGE_LEFT
     const val PAGE_CENTER = WallpaperFramingMath.DEPTH_CLOCK_PAGE_CENTER
     const val PAGE_RIGHT = WallpaperFramingMath.DEPTH_CLOCK_PAGE_RIGHT
@@ -181,6 +185,28 @@ object DoomPrefs {
         prefs(context).edit()
             .putString(KEY_DEPTH_CLOCK_PAGE, WallpaperFramingMath.normalizeDepthClockPage(pageMode))
             .apply()
+    }
+
+    fun getDepthClockPageIndex(context: Context): Int =
+        prefs(context).getInt(KEY_DEPTH_CLOCK_PAGE_INDEX, PAGE_INDEX_ALL)
+
+    fun setDepthClockPageIndex(context: Context, pageIndex: Int) {
+        val normalized = if (pageIndex < 0) PAGE_INDEX_ALL else pageIndex.coerceIn(0, WallpaperFramingMath.MAX_DETECTED_PAGES - 1)
+        prefs(context).edit().putInt(KEY_DEPTH_CLOCK_PAGE_INDEX, normalized).apply()
+    }
+
+    fun getDetectedPageCount(context: Context): Int =
+        prefs(context).getInt(KEY_DETECTED_PAGE_COUNT, 0)
+
+    fun setDetectedPageCount(context: Context, pageCount: Int) {
+        prefs(context).edit().putInt(KEY_DETECTED_PAGE_COUNT, pageCount.coerceIn(0, WallpaperFramingMath.MAX_DETECTED_PAGES)).apply()
+    }
+
+    fun isLauncherSupportsScroll(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_LAUNCHER_SUPPORTS_SCROLL, false)
+
+    fun setLauncherSupportsScroll(context: Context, supported: Boolean) {
+        prefs(context).edit().putBoolean(KEY_LAUNCHER_SUPPORTS_SCROLL, supported).apply()
     }
 
     // --- Weather City & Cache (Open-Meteo) ---

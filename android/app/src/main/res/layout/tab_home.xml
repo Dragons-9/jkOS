@@ -504,7 +504,7 @@
                 app:trackColorActive="@color/doom_emerald_vivid"
                 app:trackColorInactive="@color/doom_emerald_dark_tint" />
 
-            <!-- Optional Scroll Parallax Toggle (OFF by default) -->
+            <!-- Optional Tilt & Scroll 3D Parallax Toggle (OFF by default) -->
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switch_wallpaper_parallax"
                 android:layout_width="match_parent"
@@ -516,6 +516,15 @@
                 android:textSize="13sp"
                 app:thumbTint="@color/doom_emerald_vivid"
                 app:trackTint="@color/doom_emerald_dark_tint" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="-4dp"
+                android:layout_marginBottom="4dp"
+                android:text="@string/wallpaper_parallax_desc"
+                android:textColor="@color/doom_text_secondary"
+                android:textSize="11sp" />
 
             <!-- Lock-Screen Depth Clock behind Doom's hood (shown when doom_emerald is active) -->
             <LinearLayout
@@ -600,46 +609,18 @@
                             app:chipSpacingHorizontal="8dp"
                             app:selectionRequired="true"
                             app:singleLine="true"
-                            app:singleSelection="true">
-
-                            <com.google.android.material.chip.Chip
-                                android:id="@+id/chip_depth_page_left"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:checkable="true"
-                                android:text="@string/wallpaper_depth_clock_page_left"
-                                android:textSize="11sp"
-                                app:chipMinTouchTargetSize="34dp" />
-
-                            <com.google.android.material.chip.Chip
-                                android:id="@+id/chip_depth_page_center"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:checkable="true"
-                                android:checked="true"
-                                android:text="@string/wallpaper_depth_clock_page_center"
-                                android:textSize="11sp"
-                                app:chipMinTouchTargetSize="34dp" />
-
-                            <com.google.android.material.chip.Chip
-                                android:id="@+id/chip_depth_page_right"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:checkable="true"
-                                android:text="@string/wallpaper_depth_clock_page_right"
-                                android:textSize="11sp"
-                                app:chipMinTouchTargetSize="34dp" />
-
-                            <com.google.android.material.chip.Chip
-                                android:id="@+id/chip_depth_page_all"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:checkable="true"
-                                android:text="@string/wallpaper_depth_clock_page_all"
-                                android:textSize="11sp"
-                                app:chipMinTouchTargetSize="34dp" />
-                        </com.google.android.material.chip.ChipGroup>
+                            app:singleSelection="true" />
                     </HorizontalScrollView>
+
+                    <TextView
+                        android:id="@+id/txt_depth_clock_scroll_note"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/wallpaper_depth_clock_scroll_note"
+                        android:textColor="@color/doom_text_secondary"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

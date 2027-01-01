@@ -1,12 +1,13 @@
 package com.jkos.app.wallpaper
 
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Pure, JVM-testable framing, zoom, pan, parallax, and battery-aware cadence math
- * shared between [DoomLiveWallpaperService], static wallpaper application, and the
- * real-time Hero preview in [com.jkos.app.MainActivity].
+ * Pure, JVM-testable framing, zoom, pan, scroll/tilt parallax, dynamic launcher page-count
+ * detection, and battery-aware cadence math shared between [DoomLiveWallpaperService], static
+ * wallpaper application, and the real-time Hero preview in [com.jkos.app.MainActivity].
  */
 object WallpaperFramingMath {
 
@@ -20,6 +21,7 @@ object WallpaperFramingMath {
 
     const val DEFAULT_PARALLAX_ENABLED = false
     const val PARALLAX_OVERSCAN_FACTOR = 1.08f
+    const val PARALLAX_VERTICAL_OVERSCAN_FACTOR = 1.06f
 
     const val FRAME_DELAY_NORMAL_MS = 40L
     const val FRAME_DELAY_ECO_MS = 66L
@@ -30,6 +32,10 @@ object WallpaperFramingMath {
     const val DEPTH_CLOCK_PAGE_RIGHT = "right"
     const val DEPTH_CLOCK_PAGE_ALL = "all"
     const val DEFAULT_DEPTH_CLOCK_PAGE = DEPTH_CLOCK_PAGE_CENTER
+
+    /** `-1` means show Depth Clock on all pages (`Toutes`); `0..N-1` selects a specific page (`Page 1..N`). */
+    const val DEPTH_CLOCK_PAGE_ALL_INDEX = -1
+    const val MAX_DETECTED_PAGES = 9
 
     const val DEPTH_CLOCK_FADE_FULL_RADIUS = 0.06f
     const val DEPTH_CLOCK_FADE_ZERO_RADIUS = 0.24f
@@ -61,6 +67,12 @@ object WallpaperFramingMath {
         val safeWidth = viewportWidth.coerceAtLeast(1)
         if (!parallaxEnabled) return safeWidth
         return (safeWidth * PARALLAX_OVERSCAN_FACTOR).roundToInt().coerceAtLeast(safeWidth)
+    }
+
+    fun renderTargetHeight(viewportHeight: Int, parallaxEnabled: Boolean): Int {
+        val safeHeight = viewportHeight.coerceAtLeast(1)
+        if (!parallaxEnabled) return safeHeight
+        return (safeHeight * PARALLAX_VERTICAL_OVERSCAN_FACTOR).roundToInt().coerceAtLeast(safeHeight)
     }
 
     fun computeCropTransform(
@@ -104,17 +116,19 @@ object WallpaperFramingMath {
 
     fun mapImageYToScreen(
         v: Float,
-        transform: CropTransform
-    ): Float = transform.translateY + v * transform.scaledHeight
+        transform: CropTransform,
+        parallaxDrawTop: Float = 0f
+    ): Float = transform.translateY + v * transform.scaledHeight + parallaxDrawTop
 
     fun mapImagePointToScreen(
         u: Float,
         v: Float,
         transform: CropTransform,
-        parallaxDrawLeft: Float = 0f
+        parallaxDrawLeft: Float = 0f,
+        parallaxDrawTop: Float = 0f
     ): ScreenPoint = ScreenPoint(
         x = mapImageXToScreen(u, transform, parallaxDrawLeft),
-        y = mapImageYToScreen(v, transform)
+        y = mapImageYToScreen(v, transform, parallaxDrawTop)
     )
 
     fun mapImageWidthToScreen(du: Float, transform: CropTransform): Float =
@@ -136,6 +150,36 @@ object WallpaperFramingMath {
         return -(maxShift * clampedOffset)
     }
 
+    fun parallaxDrawTop(
+        bitmapHeight: Int,
+        viewportHeight: Int,
+        parallaxEnabled: Boolean,
+        verticalOffset: Float
+    ): Float {
+        if (!parallaxEnabled) return 0f
+        val maxShift = (bitmapHeight - viewportHeight).coerceAtLeast(0)
+        if (maxShift == 0) return 0f
+        val clampedOffset = if (verticalOffset.isNaN()) 0.5f else verticalOffset.coerceIn(0f, 1f)
+        return -(maxShift * clampedOffset)
+    }
+
+    /**
+     * Combines page-scroll offset (`0f..1f`) and phone tilt (`-1f..1f`) into a normalized `0f..1f`
+     * horizontal parallax offset so parallax visibly glides even when HyperOS disables scroll offsets.
+     */
+    fun combineScrollAndTiltOffset(
+        scrollOffset: Float,
+        hasLiveScroll: Boolean,
+        tiltNormalized: Float
+    ): Float {
+        val tilt = if (tiltNormalized.isNaN()) 0f else tiltNormalized.coerceIn(-1f, 1f)
+        if (hasLiveScroll) {
+            val base = if (scrollOffset.isNaN()) 0.5f else scrollOffset.coerceIn(0f, 1f)
+            return (base + tilt * 0.28f).coerceIn(0f, 1f)
+        }
+        return (0.5f + tilt * 0.5f).coerceIn(0f, 1f)
+    }
+
     fun computeFrameDelayMs(normalIntensity: Boolean, powerSaveMode: Boolean): Long = when {
         powerSaveMode -> FRAME_DELAY_BATTERY_SAVER_MS
         normalIntensity -> FRAME_DELAY_NORMAL_MS
@@ -153,6 +197,50 @@ object WallpaperFramingMath {
 
     fun zoomPercentToFloat(percent: Int): Float = clampZoom(percent / 100f)
 
+    /**
+     * Detects the launcher's home-screen page count from `WallpaperService.Engine.onOffsetsChanged`'s
+     * `xOffsetStep`:
+     * - If `xOffsetStep in 0.05f..0.99f`, returns `((1f / xOffsetStep).roundToInt() + 1).coerceIn(2, 9)`.
+     * - Otherwise returns `1` (launcher is not reporting multi-page scroll).
+     */
+    fun detectPageCountFromStep(xOffsetStep: Float): Int {
+        if (xOffsetStep.isNaN() || xOffsetStep !in 0.05f..0.99f) return 1
+        return ((1f / xOffsetStep).roundToInt() + 1).coerceIn(2, MAX_DETECTED_PAGES)
+    }
+
+    /**
+     * Computes dynamic Depth Clock opacity (`0f..1f`) for any detected launcher page count (`2..9`)
+     * with a smart HyperOS fallback:
+     * - `selectedPageIndex < 0` (`Toutes`) → always `1f`.
+     * - `!hasLiveScroll || pageCount <= 1` → always `1f` (NEVER hides the clock when HyperOS does
+     *   not transmit page scroll offsets!).
+     * - Otherwise computes `step = 1f / (pageCount - 1f)` and `target = clampedIdx * step`:
+     *   - `1f` when `dist <= step * 0.14f`
+     *   - smoothstep fade down to `0f` by `dist >= step * 0.48f` (0% invisible on adjacent pages).
+     */
+    fun computeDynamicDepthClockPageAlpha(
+        xOffset: Float,
+        selectedPageIndex: Int,
+        pageCount: Int,
+        hasLiveScroll: Boolean
+    ): Float {
+        if (selectedPageIndex < 0) return 1f
+        if (!hasLiveScroll || pageCount <= 1) return 1f
+
+        val clampedIdx = selectedPageIndex.coerceIn(0, pageCount - 1)
+        val step = 1f / (pageCount - 1f)
+        val target = clampedIdx * step
+        val safeOffset = if (xOffset.isNaN()) target else xOffset.coerceIn(0f, 1f)
+        val dist = abs(safeOffset - target)
+        val fullRadius = step * 0.14f
+        val zeroRadius = step * 0.48f
+        if (dist <= fullRadius) return 1f
+        if (dist >= zeroRadius) return 0f
+
+        val t = ((dist - fullRadius) / (zeroRadius - fullRadius)).coerceIn(0f, 1f)
+        return 1f - (t * t * (3f - 2f * t))
+    }
+
     fun normalizeDepthClockPage(pageMode: String?): String = when (pageMode) {
         DEPTH_CLOCK_PAGE_LEFT -> DEPTH_CLOCK_PAGE_LEFT
         DEPTH_CLOCK_PAGE_CENTER -> DEPTH_CLOCK_PAGE_CENTER
@@ -161,15 +249,6 @@ object WallpaperFramingMath {
         else -> DEFAULT_DEPTH_CLOCK_PAGE
     }
 
-    /**
-     * Computes smooth swipe-fade opacity (`0f..1f`) for the Lock-Screen Depth Clock based on the
-     * launcher's normalized horizontal scroll offset [xOffset] (`0f..1f`) and selected [pageMode]:
-     * - `all`: always `1f`
-     * - `left` (`0.0f`), `center` (`0.5f`, default), `right` (`1.0f`):
-     *   - `1f` when `|xOffset - target| <= 0.06f`
-     *   - smoothstep fade from `1f` → `0f` across `0.06f..0.24f`
-     *   - `0f` when `|xOffset - target| >= 0.24f` (completely invisible on adjacent pages)
-     */
     fun computeDepthClockPageAlpha(xOffset: Float, pageMode: String): Float {
         val normalized = normalizeDepthClockPage(pageMode)
         if (normalized == DEPTH_CLOCK_PAGE_ALL) return 1f
@@ -180,7 +259,7 @@ object WallpaperFramingMath {
             else -> 0.5f
         }
         val safeOffset = if (xOffset.isNaN()) 0.5f else xOffset.coerceIn(0f, 1f)
-        val dist = kotlin.math.abs(safeOffset - target)
+        val dist = abs(safeOffset - target)
         if (dist <= DEPTH_CLOCK_FADE_FULL_RADIUS) return 1f
         if (dist >= DEPTH_CLOCK_FADE_ZERO_RADIUS) return 0f
 

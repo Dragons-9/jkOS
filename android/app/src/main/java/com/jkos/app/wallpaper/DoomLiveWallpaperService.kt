@@ -12,6 +12,10 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -95,7 +99,7 @@ class DoomLiveWallpaperService : WallpaperService() {
         val surfaceHeight: Int
     )
 
-    inner class DoomEngine : Engine(), SharedPreferences.OnSharedPreferenceChangeListener {
+    inner class DoomEngine : Engine(), SharedPreferences.OnSharedPreferenceChangeListener, SensorEventListener {
 
         private val handler = Handler(Looper.getMainLooper())
         private val random = Random(42)
@@ -105,6 +109,7 @@ class DoomLiveWallpaperService : WallpaperService() {
         private var surfaceHeight = 0
         private var parallaxOffset = 0.5f
         private var currentPageOffset = 0.5f
+        private var initialObservedOffset = Float.NaN
 
         private var activeTheme: ThemePack = ThemeEngine.defaultTheme
         private var animEnabled = true
@@ -119,7 +124,16 @@ class DoomLiveWallpaperService : WallpaperService() {
         private var parallaxEnabled = WallpaperFramingMath.DEFAULT_PARALLAX_ENABLED
         private var depthClockEnabled = LiquidGlassClockSpec.DEFAULT_DEPTH_CLOCK_ENABLED
         private var depthClockY = LiquidGlassClockSpec.DEFAULT_DEPTH_CLOCK_Y
-        private var depthClockPageMode = DoomPrefs.PAGE_CENTER
+        private var depthClockPageIndex = DoomPrefs.PAGE_INDEX_ALL
+        private var detectedPageCount = 0
+        private var hasLiveScroll = false
+
+        // Lightweight tilt parallax (registered ONLY while visible && parallaxEnabled && !powerSaveMode)
+        private var sensorManager: SensorManager? = null
+        private var tiltSensor: Sensor? = null
+        private var tiltSensorRegistered = false
+        private var tiltX = 0f
+        private var tiltY = 0f
 
         private var cachedWallpaper: Bitmap? = null
         private var cachedForegroundCutout: Bitmap? = null
@@ -262,6 +276,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                 if (intent?.action == PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) {
                     val wasPowerSave = powerSaveMode
                     refreshPowerSaveMode()
+                    updateTiltSensorRegistration()
                     if (wasPowerSave != powerSaveMode && surfaceWidth > 0 && surfaceHeight > 0) {
                         rebuildParticles()
                         if (visible && animEnabled) {
@@ -280,12 +295,64 @@ class DoomLiveWallpaperService : WallpaperService() {
         }
 
         private fun needsOffsetNotifications(): Boolean =
-            parallaxEnabled || (depthClockEnabled && depthClockPageMode != DoomPrefs.PAGE_ALL)
+            parallaxEnabled || depthClockEnabled
+
+        private fun updateTiltSensorRegistration() {
+            val shouldListen = visible && parallaxEnabled && !powerSaveMode
+            if (shouldListen) {
+                if (tiltSensorRegistered) return
+                val mgr = sensorManager ?: (applicationContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager)
+                    ?.also { sensorManager = it }
+                    ?: return
+                val sensor = tiltSensor ?: (mgr.getDefaultSensor(Sensor.TYPE_GRAVITY)
+                    ?: mgr.getDefaultSensor(Sensor.TYPE_ACCELEROMETER))
+                    ?.also { tiltSensor = it }
+                    ?: return
+                try {
+                    tiltSensorRegistered = mgr.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
+                } catch (_: Exception) {
+                    tiltSensorRegistered = false
+                }
+            } else {
+                unregisterTiltSensor()
+            }
+        }
+
+        private fun unregisterTiltSensor() {
+            if (!tiltSensorRegistered) return
+            try {
+                sensorManager?.unregisterListener(this)
+            } catch (_: Exception) {
+                // Ignore
+            }
+            tiltSensorRegistered = false
+            tiltX = 0f
+            tiltY = 0f
+        }
+
+        override fun onSensorChanged(event: SensorEvent?) {
+            if (!visible || !parallaxEnabled || powerSaveMode || event == null || event.values.size < 2) return
+            val rawX = (-event.values[0] / 4.2f).coerceIn(-1f, 1f)
+            val rawY = ((event.values[1] - 6.0f) / 4.5f).coerceIn(-1f, 1f)
+            val prevX = tiltX
+            val prevY = tiltY
+            tiltX += (rawX - tiltX) * 0.14f
+            tiltY += (rawY - tiltY) * 0.14f
+            if (!animEnabled && (abs(tiltX - prevX) >= 0.008f || abs(tiltY - prevY) >= 0.008f)) {
+                drawFrame(advanceAnimation = false)
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+            // No-op
+        }
 
         override fun onCreate(surfaceHolder: SurfaceHolder?) {
             super.onCreate(surfaceHolder)
             refreshPrefs()
             refreshPowerSaveMode()
+            detectedPageCount = DoomPrefs.getDetectedPageCount(applicationContext)
+            hasLiveScroll = DoomPrefs.isLauncherSupportsScroll(applicationContext)
             setOffsetNotificationsEnabled(needsOffsetNotifications())
             DoomPrefs.prefs(applicationContext).registerOnSharedPreferenceChangeListener(this)
             registerPowerSaveReceiver()
@@ -293,6 +360,7 @@ class DoomLiveWallpaperService : WallpaperService() {
 
         override fun onDestroy() {
             stopLoop()
+            unregisterTiltSensor()
             unregisterPowerSaveReceiver()
             DoomPrefs.prefs(applicationContext).unregisterOnSharedPreferenceChangeListener(this)
             recycleWallpaper()
@@ -311,7 +379,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                 key == DoomPrefs.KEY_WALLPAPER_PARALLAX_ENABLED ||
                 key == DoomPrefs.KEY_DEPTH_CLOCK_ENABLED ||
                 key == DoomPrefs.KEY_DEPTH_CLOCK_Y ||
-                key == DoomPrefs.KEY_DEPTH_CLOCK_PAGE
+                key == DoomPrefs.KEY_DEPTH_CLOCK_PAGE_INDEX
 
             if (!isAnimKey && !isWallpaperKey && !isThemeKey) return
 
@@ -321,6 +389,7 @@ class DoomLiveWallpaperService : WallpaperService() {
             if (prevNeedOffsets != nextNeedOffsets) {
                 setOffsetNotificationsEnabled(nextNeedOffsets)
             }
+            updateTiltSensorRegistration()
 
             if (surfaceWidth <= 0 || surfaceHeight <= 0) return
 
@@ -364,6 +433,7 @@ class DoomLiveWallpaperService : WallpaperService() {
         override fun onSurfaceDestroyed(holder: SurfaceHolder?) {
             visible = false
             stopLoop()
+            unregisterTiltSensor()
             super.onSurfaceDestroyed(holder)
         }
 
@@ -375,6 +445,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                 refreshPrefs()
                 refreshPowerSaveMode()
                 setOffsetNotificationsEnabled(needsOffsetNotifications())
+                updateTiltSensorRegistration()
                 if (prevThemeId != activeTheme.id) {
                     rebuildTopScrimShader(surfaceHeight)
                 }
@@ -393,6 +464,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                 ClockWidgetProvider.refreshIfMinuteChanged(applicationContext)
             } else {
                 stopLoop()
+                unregisterTiltSensor()
             }
         }
 
@@ -405,12 +477,37 @@ class DoomLiveWallpaperService : WallpaperService() {
             yPixelOffset: Int
         ) {
             val clamped = xOffset.coerceIn(0f, 1f)
+            val stepPages = WallpaperFramingMath.detectPageCountFromStep(xOffsetStep)
+
+            if (initialObservedOffset.isNaN()) {
+                initialObservedOffset = clamped
+            } else if (abs(clamped - initialObservedOffset) >= 0.04f) {
+                if (!hasLiveScroll) {
+                    hasLiveScroll = true
+                    DoomPrefs.setLauncherSupportsScroll(applicationContext, true)
+                }
+            }
+            if (stepPages >= 2 && !hasLiveScroll) {
+                hasLiveScroll = true
+                DoomPrefs.setLauncherSupportsScroll(applicationContext, true)
+            }
+
+            val nextDetectedPages = when {
+                stepPages >= 2 -> stepPages
+                hasLiveScroll -> maxOf(detectedPageCount, 3)
+                else -> detectedPageCount
+            }
+            if (nextDetectedPages != detectedPageCount && nextDetectedPages >= 2) {
+                detectedPageCount = nextDetectedPages
+                DoomPrefs.setDetectedPageCount(applicationContext, detectedPageCount)
+            }
+
             val pageChanged = abs(clamped - currentPageOffset) >= 0.002f
             currentPageOffset = clamped
             if (parallaxEnabled) {
                 parallaxOffset = clamped
             }
-            val shouldRedrawForClock = depthClockEnabled && depthClockPageMode != DoomPrefs.PAGE_ALL
+            val shouldRedrawForClock = depthClockEnabled && depthClockPageIndex >= 0
             if (!parallaxEnabled && !shouldRedrawForClock) return
             if (!pageChanged) return
             if (visible) {
@@ -484,7 +581,7 @@ class DoomLiveWallpaperService : WallpaperService() {
             parallaxEnabled = DoomPrefs.isWallpaperParallaxEnabled(applicationContext)
             depthClockEnabled = DoomPrefs.isDepthClockEnabled(applicationContext)
             depthClockY = DoomPrefs.getDepthClockY(applicationContext)
-            depthClockPageMode = DoomPrefs.getDepthClockPage(applicationContext)
+            depthClockPageIndex = DoomPrefs.getDepthClockPageIndex(applicationContext)
         }
 
         private fun ensureWallpaperLoaded() {
@@ -507,13 +604,14 @@ class DoomLiveWallpaperService : WallpaperService() {
             }
 
             val targetWidth = WallpaperFramingMath.renderTargetWidth(surfaceWidth, parallaxEnabled)
+            val targetHeight = WallpaperFramingMath.renderTargetHeight(surfaceHeight, parallaxEnabled)
             val nextBitmap = if (isViolet) {
                 WallpaperBitmapHelper.loadFramedWallpaper(
                     context = applicationContext,
                     choiceId = wallpaperChoice,
                     customPath = customWallpaperPath,
                     targetWidth = targetWidth,
-                    targetHeight = surfaceHeight,
+                    targetHeight = targetHeight,
                     zoom = wallpaperZoom,
                     panX = wallpaperPanX,
                     overrideBuiltInDrawableRes = R.drawable.phantom_wallpaper_main
@@ -524,7 +622,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                     choiceId = wallpaperChoice,
                     customPath = customWallpaperPath,
                     targetWidth = targetWidth,
-                    targetHeight = surfaceHeight,
+                    targetHeight = targetHeight,
                     zoom = wallpaperZoom,
                     panX = wallpaperPanX
                 )
@@ -536,7 +634,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                     context = applicationContext,
                     drawableRes = R.drawable.doom_user_custom_fg,
                     targetWidth = targetWidth,
-                    targetHeight = surfaceHeight,
+                    targetHeight = targetHeight,
                     zoom = wallpaperZoom,
                     panX = wallpaperPanX
                 )
@@ -832,11 +930,27 @@ class DoomLiveWallpaperService : WallpaperService() {
                 val isUserDoom = !isViolet && wallpaperChoice == WallpaperCatalog.ID_USER_CUSTOM && template != null
                 val activeTransform = if (isUserDoom) template?.cropTransform else null
                 val drawLeft = if (bmp != null && !bmp.isRecycled) {
+                    val combinedX = WallpaperFramingMath.combineScrollAndTiltOffset(
+                        scrollOffset = parallaxOffset,
+                        hasLiveScroll = hasLiveScroll,
+                        tiltNormalized = tiltX
+                    )
                     WallpaperFramingMath.parallaxDrawLeft(
                         bitmapWidth = bmp.width,
                         viewportWidth = surfaceWidth,
                         parallaxEnabled = parallaxEnabled,
-                        parallaxOffset = parallaxOffset
+                        parallaxOffset = combinedX
+                    )
+                } else {
+                    0f
+                }
+                val drawTop = if (bmp != null && !bmp.isRecycled) {
+                    val verticalNorm = (0.5f + tiltY * 0.5f).coerceIn(0f, 1f)
+                    WallpaperFramingMath.parallaxDrawTop(
+                        bitmapHeight = bmp.height,
+                        viewportHeight = surfaceHeight,
+                        parallaxEnabled = parallaxEnabled,
+                        verticalOffset = verticalNorm
                     )
                 } else {
                     0f
@@ -885,7 +999,8 @@ class DoomLiveWallpaperService : WallpaperService() {
                             headBreathDx = 0f,
                             headBreathDy = headBreathDy,
                             handBreathDx = handBreathDx,
-                            handBreathDy = handBreathDy
+                            handBreathDy = handBreathDy,
+                            drawTop = drawTop
                         )
                         canvas.drawBitmapMesh(
                             bmp,
@@ -898,7 +1013,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                             bitmapPaint
                         )
                     } else {
-                        canvas.drawBitmap(bmp, drawLeft, 0f, bitmapPaint)
+                        canvas.drawBitmap(bmp, drawLeft, drawTop, bitmapPaint)
                     }
                 }
 
@@ -919,14 +1034,14 @@ class DoomLiveWallpaperService : WallpaperService() {
                     // 3. Background atmospheric glow behind Doom's shoulders & sky drift
                     if (animEnabled) {
                         if (activeTransform != null) {
-                            drawShoulderEmeraldBacklight(canvas, activeTransform, drawLeft)
+                            drawShoulderEmeraldBacklight(canvas, activeTransform, drawLeft, drawTop)
                         }
-                        drawAtmosphericSkyDrift(canvas, activeTransform, drawLeft)
+                        drawAtmosphericSkyDrift(canvas, activeTransform, drawLeft, drawTop)
                     }
 
                     // 4. REAL LOCK-SCREEN DEPTH CLOCK (giant sculpted Liquid Glass clock BEHIND Doom's hood!)
                     if (isUserDoom && depthClockEnabled && activeTransform != null) {
-                        drawDepthClockBehindHood(canvas, activeTransform, drawLeft, headBreathDy)
+                        drawDepthClockBehindHood(canvas, activeTransform, drawLeft, drawTop, headBreathDy)
                     } else {
                         ClockWidgetProvider.refreshIfMinuteChanged(applicationContext)
                     }
@@ -934,10 +1049,10 @@ class DoomLiveWallpaperService : WallpaperService() {
                     // 5. Foreground atmospheric & image-locked effects above hood & depth clock
                     if (animEnabled) {
                         if (activeTransform != null) {
-                            drawDoomHoodVisorGlint(canvas, activeTransform, drawLeft, headBreathDy)
-                            drawIronManHelmetEyeGlow(canvas, activeTransform, drawLeft, handBreathDx, handBreathDy)
+                            drawDoomHoodVisorGlint(canvas, activeTransform, drawLeft, drawTop, headBreathDy)
+                            drawIronManHelmetEyeGlow(canvas, activeTransform, drawLeft, drawTop, handBreathDx, handBreathDy)
                         }
-                        drawBattlefieldMist(canvas, activeTransform, drawLeft)
+                        drawBattlefieldMist(canvas, activeTransform, drawLeft, drawTop)
                         updateAndDrawParticles(canvas, dtSec, isViolet = false)
                     }
                 }
@@ -1004,11 +1119,14 @@ class DoomLiveWallpaperService : WallpaperService() {
             canvas: Canvas,
             transform: WallpaperFramingMath.CropTransform,
             drawLeft: Float,
+            drawTop: Float,
             headBreathDy: Float
         ) {
-            val pageAlpha = WallpaperFramingMath.computeDepthClockPageAlpha(
+            val pageAlpha = WallpaperFramingMath.computeDynamicDepthClockPageAlpha(
                 xOffset = currentPageOffset,
-                pageMode = depthClockPageMode
+                selectedPageIndex = depthClockPageIndex,
+                pageCount = detectedPageCount,
+                hasLiveScroll = hasLiveScroll
             )
             if (pageAlpha <= 0.01f) {
                 ClockWidgetProvider.refreshIfMinuteChanged(applicationContext)
@@ -1018,7 +1136,7 @@ class DoomLiveWallpaperService : WallpaperService() {
             val clockBmp = ensureDepthClockBitmap(transform)
             if (clockBmp != null && !clockBmp.isRecycled) {
                 val anchorX = WallpaperFramingMath.mapImageXToScreen(0.50f, transform, drawLeft)
-                val anchorY = WallpaperFramingMath.mapImageYToScreen(depthClockY, transform)
+                val anchorY = WallpaperFramingMath.mapImageYToScreen(depthClockY, transform, drawTop)
                 val left = anchorX - clockBmp.width * 0.5f
                 val top = anchorY - clockBmp.height * 0.54f
                 depthClockPaint.alpha = (255f * pageAlpha).roundToInt().coerceIn(0, 255)
@@ -1027,10 +1145,10 @@ class DoomLiveWallpaperService : WallpaperService() {
 
             val fg = cachedForegroundCutout
             if (fg != null && !fg.isRecycled) {
-                val clipBottom = WallpaperFramingMath.mapImageYToScreen(0.41f, transform)
+                val clipBottom = WallpaperFramingMath.mapImageYToScreen(0.41f, transform, drawTop)
                 canvas.save()
                 canvas.clipRect(0f, 0f, surfaceWidth.toFloat(), clipBottom)
-                canvas.drawBitmap(fg, drawLeft, headBreathDy, bitmapPaint)
+                canvas.drawBitmap(fg, drawLeft, drawTop + headBreathDy, bitmapPaint)
                 canvas.restore()
             }
         }
@@ -1038,7 +1156,8 @@ class DoomLiveWallpaperService : WallpaperService() {
         private fun drawShoulderEmeraldBacklight(
             canvas: Canvas,
             transform: WallpaperFramingMath.CropTransform,
-            drawLeft: Float
+            drawLeft: Float,
+            drawTop: Float
         ) {
             val baseAlpha = when {
                 powerSaveMode -> 13
@@ -1053,7 +1172,8 @@ class DoomLiveWallpaperService : WallpaperService() {
             )
             val cy = WallpaperFramingMath.mapImageYToScreen(
                 CapeMeshMath.DOOM_SHOULDER_BACKLIGHT_V,
-                transform
+                transform,
+                drawTop
             )
             val rx = WallpaperFramingMath.mapImageWidthToScreen(0.28f, transform)
             val ry = WallpaperFramingMath.mapImageHeightToScreen(0.155f, transform)
@@ -1073,6 +1193,7 @@ class DoomLiveWallpaperService : WallpaperService() {
             canvas: Canvas,
             transform: WallpaperFramingMath.CropTransform,
             drawLeft: Float,
+            drawTop: Float,
             headBreathDy: Float
         ) {
             val maxAlpha = when {
@@ -1091,7 +1212,8 @@ class DoomLiveWallpaperService : WallpaperService() {
             )
             val rightY = WallpaperFramingMath.mapImageYToScreen(
                 CapeMeshMath.DOOM_VISOR_GLINT_RIGHT_V,
-                transform
+                transform,
+                drawTop
             ) + headBreathDy
             val glintRx = WallpaperFramingMath.mapImageWidthToScreen(0.011f, transform)
             val glintRy = WallpaperFramingMath.mapImageHeightToScreen(0.0085f, transform)
@@ -1105,7 +1227,8 @@ class DoomLiveWallpaperService : WallpaperService() {
             )
             val leftY = WallpaperFramingMath.mapImageYToScreen(
                 CapeMeshMath.DOOM_VISOR_GLINT_LEFT_V,
-                transform
+                transform,
+                drawTop
             ) + headBreathDy
             drawMistEllipse(canvas, leftX, leftY, glintRx * 0.78f, glintRy * 0.65f, (alpha * 0.52f).toInt(), visorGlintPaint)
         }
@@ -1114,6 +1237,7 @@ class DoomLiveWallpaperService : WallpaperService() {
             canvas: Canvas,
             transform: WallpaperFramingMath.CropTransform,
             drawLeft: Float,
+            drawTop: Float,
             handBreathDx: Float,
             handBreathDy: Float
         ) {
@@ -1141,7 +1265,8 @@ class DoomLiveWallpaperService : WallpaperService() {
             ) + handBreathDx
             val leftCy = WallpaperFramingMath.mapImageYToScreen(
                 CapeMeshMath.IRON_MAN_LEFT_EYE_V,
-                transform
+                transform,
+                drawTop
             ) + handBreathDy
             val leftHalfW = WallpaperFramingMath.mapImageWidthToScreen(
                 CapeMeshMath.IRON_MAN_LEFT_EYE_HALF_W_U,
@@ -1157,7 +1282,8 @@ class DoomLiveWallpaperService : WallpaperService() {
             ) + handBreathDx
             val rightCy = WallpaperFramingMath.mapImageYToScreen(
                 CapeMeshMath.IRON_MAN_RIGHT_EYE_V,
-                transform
+                transform,
+                drawTop
             ) + handBreathDy
             val rightHalfW = WallpaperFramingMath.mapImageWidthToScreen(
                 CapeMeshMath.IRON_MAN_RIGHT_EYE_HALF_W_U,
@@ -1216,7 +1342,8 @@ class DoomLiveWallpaperService : WallpaperService() {
         private fun drawAtmosphericSkyDrift(
             canvas: Canvas,
             transform: WallpaperFramingMath.CropTransform?,
-            drawLeft: Float
+            drawLeft: Float,
+            drawTop: Float
         ) {
             val baseAlpha = when {
                 powerSaveMode -> 11
@@ -1238,12 +1365,12 @@ class DoomLiveWallpaperService : WallpaperService() {
 
             if (transform != null) {
                 cx1 = WallpaperFramingMath.mapImageXToScreen(0.28f + 0.16f * drift1, transform, drawLeft)
-                cy1 = WallpaperFramingMath.mapImageYToScreen(0.12f + 0.02f * drift2, transform)
+                cy1 = WallpaperFramingMath.mapImageYToScreen(0.12f + 0.02f * drift2, transform, drawTop)
                 rx1 = WallpaperFramingMath.mapImageWidthToScreen(0.62f, transform)
                 ry1 = WallpaperFramingMath.mapImageHeightToScreen(0.13f, transform)
 
                 cx2 = WallpaperFramingMath.mapImageXToScreen(0.74f - 0.15f * drift2, transform, drawLeft)
-                cy2 = WallpaperFramingMath.mapImageYToScreen(0.19f - 0.02f * drift1, transform)
+                cy2 = WallpaperFramingMath.mapImageYToScreen(0.19f - 0.02f * drift1, transform, drawTop)
                 rx2 = WallpaperFramingMath.mapImageWidthToScreen(0.56f, transform)
                 ry2 = WallpaperFramingMath.mapImageHeightToScreen(0.11f, transform)
             } else {
@@ -1267,7 +1394,8 @@ class DoomLiveWallpaperService : WallpaperService() {
         private fun drawBattlefieldMist(
             canvas: Canvas,
             transform: WallpaperFramingMath.CropTransform?,
-            drawLeft: Float
+            drawLeft: Float,
+            drawTop: Float
         ) {
             val lightAlpha = when {
                 powerSaveMode -> 15
@@ -1289,7 +1417,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                 drawMistEllipse(
                     canvas,
                     WallpaperFramingMath.mapImageXToScreen(0.22f + 0.18f * s1, transform, drawLeft),
-                    WallpaperFramingMath.mapImageYToScreen(0.73f + 0.014f * c1, transform),
+                    WallpaperFramingMath.mapImageYToScreen(0.73f + 0.014f * c1, transform, drawTop),
                     WallpaperFramingMath.mapImageWidthToScreen(0.60f, transform),
                     WallpaperFramingMath.mapImageHeightToScreen(0.095f, transform),
                     lightAlpha,
@@ -1298,7 +1426,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                 drawMistEllipse(
                     canvas,
                     WallpaperFramingMath.mapImageXToScreen(0.78f - 0.17f * c1, transform, drawLeft),
-                    WallpaperFramingMath.mapImageYToScreen(0.77f + 0.014f * s2, transform),
+                    WallpaperFramingMath.mapImageYToScreen(0.77f + 0.014f * s2, transform, drawTop),
                     WallpaperFramingMath.mapImageWidthToScreen(0.58f, transform),
                     WallpaperFramingMath.mapImageHeightToScreen(0.090f, transform),
                     (lightAlpha * 0.92f).toInt(),
@@ -1307,7 +1435,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                 drawMistEllipse(
                     canvas,
                     WallpaperFramingMath.mapImageXToScreen(0.52f + 0.15f * s2, transform, drawLeft),
-                    WallpaperFramingMath.mapImageYToScreen(0.83f - 0.010f * s1, transform),
+                    WallpaperFramingMath.mapImageYToScreen(0.83f - 0.010f * s1, transform, drawTop),
                     WallpaperFramingMath.mapImageWidthToScreen(0.72f, transform),
                     WallpaperFramingMath.mapImageHeightToScreen(0.082f, transform),
                     deepAlpha,
@@ -1316,7 +1444,7 @@ class DoomLiveWallpaperService : WallpaperService() {
                 drawMistEllipse(
                     canvas,
                     WallpaperFramingMath.mapImageXToScreen(0.66f + 0.16f * c2, transform, drawLeft),
-                    WallpaperFramingMath.mapImageYToScreen(0.70f + 0.012f * s1, transform),
+                    WallpaperFramingMath.mapImageYToScreen(0.70f + 0.012f * s1, transform, drawTop),
                     WallpaperFramingMath.mapImageWidthToScreen(0.46f, transform),
                     WallpaperFramingMath.mapImageHeightToScreen(0.068f, transform),
                     (lightAlpha * 0.72f).toInt(),

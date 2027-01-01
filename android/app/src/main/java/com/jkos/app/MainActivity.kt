@@ -207,6 +207,7 @@ class MainActivity : AppCompatActivity() {
         refreshIconList()
         refreshPhotosPreviewAndSummary()
         refreshCurrentWeatherCityLabel()
+        rebuildDepthClockPageChips()
         ClockWidgetProvider.refreshIfMinuteChanged(this)
     }
 
@@ -457,11 +458,7 @@ class MainActivity : AppCompatActivity() {
         val home = binding.tabHome
         listOf(
             iconsTab.chipStyleFaithful,
-            iconsTab.chipStyleClassic,
-            home.chipDepthPageLeft,
-            home.chipDepthPageCenter,
-            home.chipDepthPageRight,
-            home.chipDepthPageAll
+            iconsTab.chipStyleClassic
         ).forEach { chip ->
             chip.chipBackgroundColor = chipBgStates
             chip.setTextColor(chipTextStates)
@@ -474,6 +471,14 @@ class MainActivity : AppCompatActivity() {
             child.chipBackgroundColor = chipBgStates
             child.setTextColor(chipTextStates)
             child.chipStrokeColor = strokeColor
+        }
+        for (i in 0 until home.chipGroupDepthClockPage.childCount) {
+            val child = home.chipGroupDepthClockPage.getChildAt(i) as? Chip ?: continue
+            child.chipBackgroundColor = chipBgStates
+            child.setTextColor(chipTextStates)
+            child.chipStrokeWidth = 2f
+            child.chipStrokeColor = strokeColor
+            child.shapeAppearanceModel = child.shapeAppearanceModel.withCornerSize(48f)
         }
     }
 
@@ -701,28 +706,58 @@ class MainActivity : AppCompatActivity() {
             home.txtDepthClockYValue.text = getString(R.string.wallpaper_percent_format, pct)
         }
 
-        val initialDepthPage = DoomPrefs.getDepthClockPage(this)
-        home.chipDepthPageLeft.isChecked = (initialDepthPage == DoomPrefs.PAGE_LEFT)
-        home.chipDepthPageCenter.isChecked = (initialDepthPage == DoomPrefs.PAGE_CENTER)
-        home.chipDepthPageRight.isChecked = (initialDepthPage == DoomPrefs.PAGE_RIGHT)
-        home.chipDepthPageAll.isChecked = (initialDepthPage == DoomPrefs.PAGE_ALL)
-
-        home.chipDepthPageLeft.setOnClickListener {
-            DoomPrefs.setDepthClockPage(this, DoomPrefs.PAGE_LEFT)
-        }
-        home.chipDepthPageCenter.setOnClickListener {
-            DoomPrefs.setDepthClockPage(this, DoomPrefs.PAGE_CENTER)
-        }
-        home.chipDepthPageRight.setOnClickListener {
-            DoomPrefs.setDepthClockPage(this, DoomPrefs.PAGE_RIGHT)
-        }
-        home.chipDepthPageAll.setOnClickListener {
-            DoomPrefs.setDepthClockPage(this, DoomPrefs.PAGE_ALL)
-        }
+        rebuildDepthClockPageChips()
 
         home.rowStepWallpaper.setOnClickListener { launchLiveWallpaperPicker() }
         home.rowStepIcons.setOnClickListener { selectTab(TAB_ICONS, animate = true) }
         home.rowStepWidgets.setOnClickListener { selectTab(TAB_WIDGETS, animate = true) }
+    }
+
+    private fun rebuildDepthClockPageChips() {
+        val home = binding.tabHome
+        val detected = DoomPrefs.getDetectedPageCount(this)
+        val displayCount = if (detected >= 2) {
+            detected.coerceIn(2, WallpaperFramingMath.MAX_DETECTED_PAGES)
+        } else {
+            4
+        }
+        val selectedIndex = DoomPrefs.getDepthClockPageIndex(this)
+        val effectiveSelected = if (selectedIndex >= displayCount) {
+            displayCount - 1
+        } else {
+            selectedIndex
+        }
+
+        val options = ArrayList<Pair<Int, String>>(displayCount + 1)
+        for (idx in 0 until displayCount) {
+            options += idx to getString(R.string.wallpaper_depth_clock_page_item, idx + 1)
+        }
+        options += DoomPrefs.PAGE_INDEX_ALL to getString(R.string.wallpaper_depth_clock_page_all)
+
+        home.chipGroupDepthClockPage.removeAllViews()
+        options.forEach { (pageIdx, label) ->
+            val chip = Chip(this).apply {
+                id = View.generateViewId()
+                text = label
+                textSize = 11f
+                isCheckable = true
+                isChecked = (pageIdx == effectiveSelected)
+                setOnClickListener {
+                    DoomPrefs.setDepthClockPageIndex(this@MainActivity, pageIdx)
+                    updateDepthClockScrollNote()
+                }
+            }
+            home.chipGroupDepthClockPage.addView(chip)
+        }
+        applyThemeToIconChips()
+        updateDepthClockScrollNote()
+    }
+
+    private fun updateDepthClockScrollNote() {
+        val selectedIndex = DoomPrefs.getDepthClockPageIndex(this)
+        val supportsScroll = DoomPrefs.isLauncherSupportsScroll(this)
+        binding.tabHome.txtDepthClockScrollNote.visibility =
+            if (selectedIndex >= 0 && !supportsScroll) View.VISIBLE else View.GONE
     }
 
     private fun buildWallpaperThumbnailStrip() {
