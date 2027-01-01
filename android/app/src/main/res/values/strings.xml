@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">jkOS</string>
     <string name="brand_header_title">jkOS</string>
-    <string name="brand_header_badge">v1.1 • Multi-Thème</string>
+    <string name="brand_header_badge">v1.2 • Multi-Thème</string>
 
     <!-- Bottom Floating Nav Tabs -->
     <string name="nav_home">Accueil</string>
